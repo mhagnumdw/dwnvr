@@ -18,7 +18,7 @@ FROM python:3.12.15-slim-trixie AS target
 # uv in a stage of its own, and not in a `COPY --from=ghcr.io/astral-sh/uv`:
 # that shortcut brings the binary of the TARGET architecture, which doesn't run
 # here.
-FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.7 AS uv
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 # Packages. Go cross-compiles; Python doesn't compile, but uv downloads the
 # wheels (already-compiled packages) of another architecture without executing
