@@ -36,6 +36,7 @@
   import GitHubMark from '../components/GitHubMark.svelte';
   import Icon from '../components/Icon.svelte';
   import HealthFooter from '../components/HealthFooter.svelte';
+  import { language } from '../lib/i18n/language.ts';
 
   // A table column: it knows how to extract the value that sorts it. Text goes
   // through the collator; numbers, through subtraction.
@@ -169,7 +170,7 @@
 
   // numeric so "cam2" comes before "cam10", which is how cameras are usually
   // named here.
-  const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  const collator = new Intl.Collator(language, { numeric: true, sensitivity: 'base' });
 
   // The sort order comes from the URL when the link carries one, and is
   // validated against the columns above - `sort=inventado` falls back to the
@@ -226,7 +227,7 @@
   const compiledAt = $derived.by(() => {
     const d = new Date(build.date);
     return build.date && !isNaN(d.getTime())
-      ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+      ? d.toLocaleString(language, { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })
       : '';
   });
 

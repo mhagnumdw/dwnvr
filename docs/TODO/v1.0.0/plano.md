@@ -14,7 +14,7 @@ atividade começar, no arquivo dela.
 | [SQLite](sqlite.md) | fica no radar, fora da 1.0.0 | As consultas pesadas já saem da memória depois da primeira, as migrations ficam mais rígidas e não mais flexíveis, e o custo foi medido: +4,3 MB de binário e +10 MB de RAM |
 | [Conversão para en-US](conversao-en-us.md) | sim, e primeiro | Tudo o que vem depois nasce em en-US, e a 1.0.0 é a última hora de quebrar nome gravado sem pedir uma 2.0.0 |
 | [Temas](temas.md) | sim | O tema já nasce de variáveis CSS; falta tirar ~115 cores escritas direto nos componentes e no canvas |
-| [Paleta customizável](paleta.md) | sim, pequena | Depois dos temas, é um arquivo de tokens e um comando que o gera |
+| [Paleta customizável](paleta.md) | ~~sim, pequena~~ saiu da 1.0.0 em 28/11/2026 ([TODO](../TODO_custom-palette.md)) | Depois dos temas, é um arquivo de tokens e um comando que o gera |
 | [i18n](i18n.md) | sim | Abre o dwnvr para quem não lê português. Depende da conversão, que separa o texto da tela do código |
 | [Tela de configuração global](configuracao-global.md) | sim, agora | O estudo de 07/10 a adiou por causa da herança dos defaults, que entrou no PR #47 |
 
@@ -23,13 +23,14 @@ atividade começar, no arquivo dela.
 ```mermaid
 flowchart LR
   E0["0 · decisões"] --> E1["1 · terreno limpo"] --> E2["2 · conversão en-US"]
-  E2 --> E3["3 · temas"] --> E4["4 · paleta"]
+  E2 --> E3["3 · temas"] -.-> E4["4 · paleta (fora da 1.0.0)"]
   E2 --> E5["5 · i18n"] --> E6["6 · config global"]
-  E4 --> E7["7 · 1.0.0"]
+  E3 --> E7["7 · 1.0.0"]
   E6 --> E7
 ```
 
-As setas são dependência. A ordem dos números é a recomendada.
+As setas são dependência. A ordem dos números é a recomendada. A tracejada é
+a paleta, que saiu da 1.0.0 em 28/11/2026 e não segura a release.
 
 - **Antes de tudo, a release do que já está na `main`.** Quem atualiza recebe
   as correções de agora sem esperar a conversão, que é incompatível, e a

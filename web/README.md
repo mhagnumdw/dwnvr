@@ -58,7 +58,10 @@ src/lib/         the api and the types of its JSON, state (runes), route and
                  notice for whoever asks for it), the theme (the choice of
                  My account, which the index.html script applies before the
                  first paint) and its colors read from the CSS tokens for
-                 whoever paints on a canvas, the height an element has
+                 whoever paints on a canvas, the language of the screen and
+                 the catalog of texts of each language (`lib/i18n/`, one
+                 chunk per language, only the one in use downloaded), the
+                 height an element has
                  down to the end of the window, the numbers of the sideways
                  swipe that switches camera (shared by Ao vivo and
                  Gravações) and the

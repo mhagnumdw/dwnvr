@@ -16,7 +16,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Icon from './Icon.svelte';
-  import { dayKey, parseDay, shortDay } from '../lib/format.ts';
+  import { dayKey, fullDate, parseDay, shortDay } from '../lib/format.ts';
+  import { t } from '../lib/i18n/language.ts';
 
   interface Props {
     value?: string;
@@ -47,7 +48,7 @@
   let {
     value = dayKey(),
     days = [],
-    material = 'gravação',
+    material = t.dayPicker.recording,
     counts,
     onchange,
     onopen,
@@ -80,21 +81,8 @@
   let viewYear = $state<number | null>(null);
   let viewMonth = $state<number | null>(null);
 
-  const MONTHS = [
-    'Janeiro',
-    'Fevereiro',
-    'Março',
-    'Abril',
-    'Maio',
-    'Junho',
-    'Julho',
-    'Agosto',
-    'Setembro',
-    'Outubro',
-    'Novembro',
-    'Dezembro',
-  ];
-  const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const MONTHS = t.dayPicker.months;
+  const WEEK = t.dayPicker.weekInitials;
 
   const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -257,10 +245,10 @@
         // permissive mode, "with recording" would be a lie - nobody knows
         // there.
         label:
-          `${d} de ${MONTHS[viewMonth] ?? ''} de ${viewYear}` +
-          (permissive ? '' : `, ${recorded ? 'com' : 'sem'} ${material}`) +
+          t.dayPicker.cellDate(d, MONTHS[viewMonth] ?? '', viewYear) +
+          (permissive ? '' : `, ${t.dayPicker.withMaterial(recorded, material)}`) +
           (count === undefined ? '' : `: ${count}`) +
-          (key === value ? ', selecionado' : ''),
+          (key === value ? `, ${t.dayPicker.selected}` : ''),
       });
     }
     return list;
@@ -271,8 +259,7 @@
   // the camera.
   const wholeDate = $derived.by(() => {
     if (!value) return '--/--/----';
-    const [y = '', m = '', d = ''] = value.split('-');
-    return `${d}/${m}/${y}`;
+    return fullDate(parseDay(value).getTime());
   });
   const buttonText = $derived(value ? shortDay(parseDay(value).getTime()) : '--/--');
 
@@ -290,7 +277,9 @@
   });
 
   const monthYear = $derived(
-    viewYear === null || viewMonth === null ? '' : `${MONTHS[viewMonth] ?? ''} ${viewYear}`,
+    viewYear === null || viewMonth === null
+      ? ''
+      : t.dayPicker.monthYear(MONTHS[viewMonth] ?? '', viewYear),
   );
 
   // --- close on outside click ---------------------------------------------------
@@ -326,7 +315,7 @@
     class="trigger ghost"
     onclick={toggle}
     bind:this={triggerEl}
-    aria-label="dia: {wholeDate}"
+    aria-label={t.dayPicker.day(wholeDate)}
     aria-haspopup="dialog"
     aria-expanded={isOpen}
   >
@@ -340,7 +329,7 @@
       bind:this={popoverEl}
       style="--offset: {offset}px"
       role="dialog"
-      aria-label="calendário: dias com {material}"
+      aria-label={t.dayPicker.calendar(material)}
     >
       <div class="header">
         <button
@@ -350,7 +339,7 @@
             changeMonth(-1);
           }}
           disabled={!canGoBack}
-          aria-label="mês anterior"
+          aria-label={t.dayPicker.previousMonth}
         >
           <Icon name="chevronLeft" size={18} />
         </button>
@@ -362,7 +351,7 @@
             changeMonth(1);
           }}
           disabled={!canAdvance}
-          aria-label="próximo mês"
+          aria-label={t.dayPicker.nextMonth}
         >
           <Icon name="chevronDir" size={18} />
         </button>
@@ -416,7 +405,7 @@
               select(today);
             }}
           >
-            Hoje
+            {t.dayPicker.today}
           </button>
         </div>
       {/if}

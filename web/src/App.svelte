@@ -24,6 +24,7 @@
   import { noticesOf, noticesSummary } from './lib/notices.ts';
   import { closeNotice } from './lib/snackbar.svelte.ts';
   import { installTouchHint } from './lib/touchHint.ts';
+  import { t } from './lib/i18n/language.ts';
   import Login from './routes/Login.svelte';
   import Live from './routes/Live.svelte';
   import Recordings from './routes/Recordings.svelte';
@@ -50,14 +51,14 @@
 
   // This list is never empty: the first entry is the default.
   const ROUTES: readonly [Route, ...Route[]] = [
-    { id: 'live', label: 'Ao vivo', icon: 'live', component: Live },
-    { id: 'rec', label: 'Gravações', icon: 'clock', component: Recordings },
+    { id: 'live', label: t.screens.live, icon: 'live', component: Live },
+    { id: 'rec', label: t.screens.recordings, icon: 'clock', component: Recordings },
     // Separate chunk: only whoever opens the screen pays for its bytes. It only
     // exists with the object detector configured - without it there are no
     // detections to list.
     {
       id: 'detection',
-      label: 'Detecções',
+      label: t.screens.detections,
       icon: 'detection',
       load: () => import('./routes/Detections.svelte'),
       onlyWithObjectDetector: true,
@@ -65,22 +66,22 @@
     // Both are admin-only. Hiding the tab is not security - the API rejects the
     // viewer with 403 - it just avoids showing what they cannot use. Users
     // comes in a separate chunk: the viewer never downloads the screen.
-    { id: 'cams', label: 'Câmeras', icon: 'list', component: Cameras, adminOnly: true },
+    { id: 'cams', label: t.screens.cameras, icon: 'list', component: Cameras, adminOnly: true },
     {
       id: 'users',
-      label: 'Usuários',
+      label: t.screens.users,
       icon: 'users',
       load: () => import('./routes/Users.svelte'),
       adminOnly: true,
     },
     // For the viewer, only "Este navegador" and the version.
-    { id: 'health', label: 'Diagnóstico', icon: 'heart', component: Diagnostics },
+    { id: 'health', label: t.screens.diagnostics, icon: 'heart', component: Diagnostics },
     // No tab: you get there through the avatar in the header. It only exists
     // with login, because without it there is no one the account could belong
     // to.
     {
       id: 'account',
-      label: 'Minha conta',
+      label: t.screens.account,
       load: () => import('./routes/Account.svelte'),
       noTab: true,
     },
@@ -127,7 +128,7 @@
 
   // The screen goes in the title, so the browser tab and the history say where
   // you are. On login, and while the screen is not decided yet, only the brand
-  // shows: a passing "Ao vivo" before "Detecções" would be a lie for a moment.
+  // shows: a passing "Live" before "Detections" would be a lie for a moment.
   const title = $derived(
     invite || !session.checked || (session.authRequired && !session.authenticated) || waiting
       ? 'dwnvr'
@@ -181,9 +182,7 @@
     return watchNotices();
   });
   const bell = $derived(noticesSummary(noticesOf(health)));
-  const bellTitle = $derived(
-    `${bell.total} ${bell.total === 1 ? 'aviso' : 'avisos'} no Diagnóstico`,
-  );
+  const bellTitle = $derived(t.app.noticesInDiagnostics(bell.total));
 
   // Clicking the tab you are already on must not restart the screen. The href
   // used to equal the hash and the browser fired no event; now the hash carries
@@ -223,7 +222,7 @@
       }
       return;
     }
-    copiedScreen = (await copy(url)) ? 'link copiado' : 'não deu para copiar';
+    copiedScreen = (await copy(url)) ? t.app.linkCopied : t.app.copyFailed;
     clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => (copiedScreen = ''), 2000);
   }
@@ -280,7 +279,7 @@
     void afterLogin(person);
   }
 
-  // The avatar menu: "Minha conta" and "Sair", for both roles. "Sair" takes one
+  // The avatar menu: "My account" and "Sign out", for both roles. "Sign out" takes one
   // extra tap, which makes it harder to sign out by accident.
   let accountMenu = $state(false);
 
@@ -298,7 +297,7 @@
     accountMenu = false;
   }
 
-  const role = $derived(session.person?.role === 'admin' ? 'administrador' : 'usuário');
+  const role = $derived(session.person?.role === 'admin' ? t.roles.admin : t.roles.viewer);
 </script>
 
 <svelte:head>
@@ -313,9 +312,11 @@
 />
 
 {#if invite}
-  {#if Invite}<Invite onSuccess={afterInvite} />{:else}<div class="boot">carregando…</div>{/if}
+  {#if Invite}<Invite onSuccess={afterInvite} />{:else}<div class="boot">
+      {t.common.loading}
+    </div>{/if}
 {:else if !session.checked}
-  <div class="boot">carregando…</div>
+  <div class="boot">{t.common.loading}</div>
 {:else if session.authRequired && !session.authenticated}
   <Login onSuccess={afterLogin} />
 {:else}
@@ -349,8 +350,8 @@
             <button
               class="icon-btn"
               onclick={shareScreen}
-              title="Compartilhar esta tela"
-              aria-label="Compartilhar esta tela"
+              title={t.app.shareScreen}
+              aria-label={t.app.shareScreen}
             >
               <Icon name="share" size={21} />
             </button>
@@ -382,7 +383,7 @@
             href={RELEASES_URL}
             target="_blank"
             rel="noopener"
-            title="Versão nova do dwnvr: {build.newOne} (você está na {build.version}). Veja o que mudou e como atualizar."
+            title={t.app.newVersion(build.newOne, build.version)}
           >
             <Icon name="arrowUp" size={14} />
             {build.newOne}
@@ -400,7 +401,7 @@
               onclick={() => (accountMenu = !accountMenu)}
               aria-haspopup="menu"
               aria-expanded={accountMenu}
-              aria-label="conta de {session.person.name}"
+              aria-label={t.app.accountOf(session.person.name ?? '')}
               title={session.person.name}
             >
               <Avatar person={session.person} size={32} />
@@ -422,11 +423,11 @@
                   onclick={(e) => {
                     navigate(e, 'account');
                     accountMenu = false;
-                  }}>Minha conta</a
+                  }}>{t.screens.account}</a
                 >
                 <div class="sep"></div>
                 <button role="menuitem" onclick={leave} disabled={signingOut}>
-                  {signingOut ? 'saindo…' : 'Sair'}
+                  {signingOut ? t.app.signingOut : t.app.signOut}
                 </button>
               </div>
             {/if}
@@ -438,9 +439,9 @@
     {#if newScreen.available}
       <div class="strip" role="status">
         <span class="txt">
-          O dwnvr foi atualizado. <span class="muted">Recarregue para usar a versão nova.</span>
+          {t.app.updated} <span class="muted">{t.app.reloadForNewVersion}</span>
         </span>
-        <button class="primary" onclick={() => location.reload()}>Recarregar</button>
+        <button class="primary" onclick={() => location.reload()}>{t.common.reload}</button>
       </div>
     {/if}
   </div>
@@ -461,16 +462,11 @@
       {:else if route.load && failedList[route.id]}
         <div class="failed">
           <div class="ico"><Icon name="refresh" size={28} /></div>
-          <h3>Não deu para abrir esta tela</h3>
+          <h3>{t.app.screenFailed}</h3>
           <p>
-            {#if newScreen.available}
-              O dwnvr foi atualizado desde que esta página foi aberta. Recarregue para continuar;
-              você volta para esta mesma tela.
-            {:else}
-              A conexão com o dwnvr falhou. Recarregue para tentar de novo.
-            {/if}
+            {newScreen.available ? t.app.screenFailedUpdated : t.app.screenFailedConnection}
           </p>
-          <button class="primary" onclick={() => location.reload()}>Recarregar</button>
+          <button class="primary" onclick={() => location.reload()}>{t.common.reload}</button>
         </div>
       {/if}
     {/key}
