@@ -6,6 +6,7 @@
 // already decoded by the GPU can be read back as pixels.
 
 import { context2d } from './canvas.ts';
+import { t } from './i18n/language.ts';
 
 // Draws over the frame, at its native size.
 export type OverlayDrawing = (g: CanvasRenderingContext2D, width: number, height: number) => void;
@@ -25,7 +26,7 @@ export async function downloadFrame(
   // Before the first decoded frame the <video> has no size yet, and capturing
   // then would produce a 0x0 image with no error at all.
   if (!video?.videoWidth || !video.videoHeight) {
-    throw new Error('ainda não há quadro para capturar');
+    throw new Error(t.media.noFrameYet);
   }
 
   // The size is the camera's NATIVE one, not the screen's: the CSS `max-height:
@@ -44,7 +45,7 @@ export async function downloadFrame(
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob(resolve, 'image/jpeg', 0.92);
   });
-  if (!blob) throw new Error('o navegador não conseguiu gerar a imagem');
+  if (!blob) throw new Error(t.media.imageFailed);
 
   const file = new File([blob], name, { type: 'image/jpeg' });
 

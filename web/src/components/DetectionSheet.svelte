@@ -8,6 +8,7 @@
   segment list cut to that clip - so it downloads nothing beyond it.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { onMount } from 'svelte';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
@@ -20,8 +21,8 @@
   import { place, draw } from '../lib/boxes.ts';
   import { drawOutline, fillArea } from '../lib/area.ts';
   import type { Point } from '../lib/area.ts';
-  import { family, iconOf, iconURL, CLASS_NAME, pageColor } from '../lib/icons.ts';
-  import { hhmmss, ddmm } from '../lib/format.ts';
+  import { family, iconOf, iconURL, className, pageColor } from '../lib/icons.ts';
+  import { hhmmss, ddmm, score } from '../lib/format.ts';
   import { recordingsLink } from '../lib/route.svelte.ts';
   import { fullscreen, toggleFullscreen, leaveFullscreen } from '../lib/fullscreen.svelte.ts';
 
@@ -156,8 +157,6 @@
 
   const link = $derived(recordingsLink(det.cam, det.atMs));
 
-  const score = (v: number) => v.toFixed(2).replace('.', ',');
-
   // --- the still frame, with the boxes and labels ----------------------------
 
   // Where the image is inside the stage: `object-fit: contain` leaves black
@@ -225,15 +224,15 @@
       });
     }
     try {
-      const t = await api.timelineRange(det.cam, startMs, endMs);
+      const range = await api.timelineRange(det.cam, startMs, endMs);
       if (!video) return; // the sheet closed during the lookup
-      if (!t.segments.length) {
-        error = 'sem gravação neste trecho';
+      if (!range.segments.length) {
+        error = t.detection.noRecordingInClip;
         playingNow = false;
         return;
       }
       player.attach(video);
-      player.setSource(det.cam, t.gens, t.segments);
+      player.setSource(det.cam, range.gens, range.segments);
       await player.seek(startMs);
     } catch (e) {
       error = messageOf(e);
@@ -317,7 +316,7 @@
     <span class="muted">·</span>
     <span class="camera">{camera}</span>
     <span class="spacer"></span>
-    <button class="ghost close" onclick={onclose} aria-label="fechar">
+    <button class="ghost close" onclick={onclose} aria-label={t.detection.close}>
       <Icon name="close" size={16} />
     </button>
   </div>
@@ -338,7 +337,7 @@
       <img
         bind:this={img}
         src={mediaURL.frame(det.cam, det.atMs)}
-        alt="quadro da detecção das {hhmmss(det.atMs)}"
+        alt={t.detection.frameAlt(hhmmss(det.atMs))}
         onload={paintFrame}
       />
     {/if}
@@ -360,7 +359,7 @@
     <button
       class="touch"
       onclick={clique}
-      aria-label={playingNow ? 'pausar ou continuar' : `tocar o trecho das ${hhmmss(det.atMs)}`}
+      aria-label={playingNow ? t.detection.pauseOrResume : t.detection.playClip(hhmmss(det.atMs))}
     ></button>
     {#if !player.playing}
       <span class="play" aria-hidden="true">
@@ -371,7 +370,7 @@
       ><FullscreenButton active={inFullscreen} overVideo onclick={toggleFull} /></span
     >
     <div class="notices">
-      {#if player.buffering}<span class="badge">carregando…</span>{/if}
+      {#if player.buffering}<span class="badge">{t.common.loading}</span>{/if}
       {#if player.error}<span class="badge bad">{player.error}</span>{/if}
       {#if error}<span class="badge bad">{error}</span>{/if}
     </div>
@@ -379,7 +378,7 @@
 
   {#if alerted}
     <div class="alert-block small">
-      <span class="title"><Icon name="bell" size={16} stroke={2.4} />alertou</span>
+      <span class="title"><Icon name="bell" size={16} stroke={2.4} />{t.detection.alerted}</span>
       {#each ofAlert as o, i (i)}
         {@const icon = iconOf(o, true) ?? iconOf(o, false)}
         <span class="alert-row">
@@ -390,7 +389,7 @@
                 width="14"
                 height="14"
               />{/if}
-            <span>{CLASS_NAME[o.class] ?? o.class} {score(o.score)}</span>
+            <span>{className(o.class)} {score(o.score)}</span>
           </span>
           {#each o.alertAreas ?? [] as id (id)}
             {@const a = alertArea(id)}
@@ -401,15 +400,15 @@
                 class:on={highlighted === id}
                 aria-pressed={highlighted === id}
                 aria-label={highlighted === id
-                  ? `${a.name}: mostrar todas as áreas`
-                  : `${a.name}: realçar no quadro`}
+                  ? t.detection.showAllAreas(a.name)
+                  : t.detection.highlight(a.name)}
                 onclick={() => toggleHighlight(id)}>{a.name}</button
               >
             {:else}
-              <span class="chip-area">{a?.name ?? 'área apagada'}</span>
+              <span class="chip-area">{a?.name ?? t.common.deletedArea}</span>
             {/if}
           {:else}
-            <span class="muted">imagem inteira</span>
+            <span class="muted">{t.detection.wholeImage}</span>
           {/each}
         </span>
       {/each}
@@ -426,11 +425,11 @@
             width="14"
             height="14"
           />{/if}
-        <span>{CLASS_NAME[o.class] ?? o.class} {score(o.score)}</span>
+        <span>{className(o.class)} {score(o.score)}</span>
       </span>
     {/each}
     {#if alerted && outsideAlert.length}
-      <span class="muted">não entrou no alerta</span>
+      <span class="muted">{t.detection.notInAlert}</span>
     {/if}
     <!-- Lives here, not in the header: there it left little space and the
          camera name came out cut off on a phone. -->
@@ -438,9 +437,9 @@
       <button
         class="ghost hide"
         onclick={onarea}
-        aria-label="filtrar as detecções da câmera {camera} por uma área desenhada sobre este quadro"
+        aria-label={t.detection.filterByAreaLabel(camera)}
       >
-        filtrar por área
+        {t.detection.filterByArea}
       </button>
     {/if}
     {#if onhide}
@@ -448,17 +447,18 @@
         class="ghost hide"
         class:together={onarea}
         onclick={onhide}
-        aria-label="ocultar a câmera {camera} desta tela"
+        aria-label={t.detection.hideCameraLabel(camera)}
       >
-        ocultar câmera
+        {t.detection.hideCamera}
       </button>
     {/if}
   </div>
 
   <div class="actions">
-    <button class="ghost" onclick={onprevious} disabled={!onprevious}>‹ anterior</button>
-    <button class="ghost" onclick={onnext} disabled={!onnext}>próxima ›</button>
-    <a href={link}>abrir em Gravações ›</a>
+    <button class="ghost" onclick={onprevious} disabled={!onprevious}>{t.detection.previous}</button
+    >
+    <button class="ghost" onclick={onnext} disabled={!onnext}>{t.detection.next}</button>
+    <a href={link}>{t.detection.openInRecordings}</a>
   </div>
 </Modal>
 

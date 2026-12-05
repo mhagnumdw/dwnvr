@@ -50,6 +50,17 @@ export function taxa(r: number) {
   return `${num(r, 2)}×`;
 }
 
+// score writes the object detector's confidence with two fixed decimals
+// ("0,47"; "0.47" in English): a column of scores reads lined up.
+let scoreFormat: Intl.NumberFormat | undefined;
+export function score(v: number) {
+  scoreFormat ??= new Intl.NumberFormat(language, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return scoreFormat.format(v);
+}
+
 export function hhmmss(ms: number) {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;

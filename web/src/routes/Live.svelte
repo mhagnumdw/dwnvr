@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { onMount, untrack } from 'svelte';
   import '../vendor/video-stream.js';
   import { VideoRTC } from '../vendor/video-rtc.js';
@@ -172,8 +173,8 @@
     if (!mounted) return;
     const names = cameras.list.filter((c) => selected.has(c.id)).map((c) => c.name);
     if (!names.length) scene.text = '';
-    else if (names.length <= NAMES_IN_TEXT) scene.text = `Ao vivo: ${names.join(', ')}`;
-    else scene.text = `Ao vivo: ${names.length} câmeras`;
+    else if (names.length <= NAMES_IN_TEXT) scene.text = t.live.share(names.join(', '));
+    else scene.text = t.live.shareCount(names.length);
   });
 
   // The go2rtc component creates the <video> with controls=true. In a live grid
@@ -469,13 +470,13 @@
   async function togglePip(cam: string) {
     const video = players.get(cam)?.video;
     try {
-      if (!video) throw new Error('sem vídeo');
+      if (!video) throw new Error('no video');
       if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
       else await video.requestPictureInPicture();
     } catch {
       // The usual reason is the video not having started yet: without the first
       // image the browser refuses the window.
-      notify(cam, 'o vídeo ainda não começou');
+      notify(cam, t.live.notStarted);
     }
   }
 
@@ -959,19 +960,19 @@
     />
 
     <div class="controls">
-      <div class="row modes" role="group" aria-label="layout">
+      <div class="row modes" role="group" aria-label={t.live.layout}>
         {#each MODES as m (m)}
           <button
             class="ghost"
             class:on={mode === m}
             aria-pressed={mode === m}
-            title={m === 'fit' ? 'encaixar todas na tela' : `${m} coluna${m > 1 ? 's' : ''}`}
-            aria-label={m === 'fit' ? 'encaixar todas na tela' : undefined}
+            title={m === 'fit' ? t.live.fitAll : t.live.columns(m)}
+            aria-label={m === 'fit' ? t.live.fitAll : undefined}
             onclick={() => setMode(m)}
           >
             {#if m === 'fit'}
               <Icon name="fitToScreen" size={17} />
-              <span class="button-text">Encaixar</span>
+              <span class="button-text">{t.live.fit}</span>
             {:else}
               {m}×
             {/if}
@@ -987,15 +988,13 @@
           class="ghost pause"
           class:on={!alwaysOn}
           aria-pressed={!alwaysOn}
-          aria-label="pausar câmeras fora da tela"
-          title={alwaysOn
-            ? 'câmeras fora da tela seguem ligadas (gasta mais bateria)'
-            : `câmeras fora da tela pausam após ${SCROLL_GRACE_MS / 1000} s`}
+          aria-label={t.live.pauseOffScreen}
+          title={alwaysOn ? t.live.offScreenOn : t.live.offScreenPauses(SCROLL_GRACE_MS / 1000)}
           onclick={toggleAlways}
         >
           <Icon name={alwaysOn ? 'offScreenPlay' : 'offScreenPause'} size={20} />
           <span class="track"></span>
-          <span class="button-text">Pausar fora da tela</span>
+          <span class="button-text">{t.live.pauseOffScreenButton}</span>
         </button>
       {/if}
     </div>
@@ -1021,19 +1020,19 @@
   <span class="read-only" role="status">
     {accessConfirmed
       ? accessRestored
-        ? 'Acesso ao dwnvr confirmado.'
+        ? t.live.accessConfirmed
         : ''
       : busy
-        ? 'Conferindo o acesso ao dwnvr.'
-        : `Não deu para confirmar o acesso ao dwnvr. Nova tentativa em ${RETRY_WAIT_S} segundos.`}
+        ? t.live.accessChecking
+        : t.live.accessRetry(RETRY_WAIT_S)}
   </span>
 
   {#if !accessConfirmed}
     <div class="card small no-access">
-      <p>Não deu para confirmar o seu acesso com o dwnvr, e o vídeo fica parado até confirmar.</p>
+      <p>{t.live.accessStopped}</p>
       <div class="attempt">
-        <span>{busy ? 'Conferindo…' : `Nova tentativa em ${lacking} s`}</span>
-        <button type="button" disabled={busy} onclick={retry}> Tentar agora </button>
+        <span>{busy ? t.live.checking : t.live.retryIn(lacking)}</span>
+        <button type="button" disabled={busy} onclick={retry}>{t.live.tryNow}</button>
       </div>
     </div>
   {/if}
@@ -1085,7 +1084,7 @@
           class:next={p === 'next'}
           class:off={p === 'off'}
           ondblclick={() => toggleFull(c.id)}
-          title={inFullscreen ? undefined : 'duplo clique: tela cheia'}
+          title={inFullscreen ? undefined : t.live.tileHint}
         >
           <!-- The go2rtc component negotiates WebRTC/MSE by itself. The media
                goes straight from the browser to go2rtc; dwnvr only proxies the
@@ -1123,9 +1122,9 @@
                 class="pip"
                 class:on={pipCam === c.id}
                 onclick={() => togglePip(c.id)}
-                aria-label="{pipCam === c.id ? 'fechar' : 'abrir'} {c.name} em janela flutuante"
+                aria-label={t.live.pip(pipCam === c.id, c.name)}
                 aria-pressed={pipCam === c.id}
-                title={pipCam === c.id ? 'fechar a janela flutuante' : 'abrir em janela flutuante'}
+                title={pipCam === c.id ? t.live.pipClose : t.live.pipOpen}
               >
                 <Icon name="pip" size={16} />
               </button>
@@ -1146,8 +1145,8 @@
               ondblclick={(e) => {
                 e.stopPropagation();
               }}
-              aria-label="{c.name} em tela cheia"
-              title="tela cheia (ou duplo clique no vídeo)"
+              aria-label={t.live.fullscreenOf(c.name)}
+              title={t.fullscreen.enterHint}
             >
               <Icon name="fullscreen" size={16} />
             </button>
@@ -1160,7 +1159,7 @@
             <button
               class="more"
               onclick={() => (menu = menu === c.id ? null : c.id)}
-              aria-label="opções da câmera {c.name}"
+              aria-label={t.common.cameraOptions(c.name)}
               aria-haspopup="menu"
               aria-expanded={menu === c.id}
               ><span aria-hidden="true"><Icon name="menu" size="100%" /></span></button
@@ -1170,17 +1169,19 @@
               <!-- Real links, not buttons that change the hash: that way the
                    middle click and "open in new tab" also work. -->
               <div class="menu" role="menu" {@attach positionMenu}>
-                <a role="menuitem" href="#rec?cam={encodeURIComponent(c.id)}">Ver gravações</a>
+                <a role="menuitem" href="#rec?cam={encodeURIComponent(c.id)}"
+                  >{t.live.seeRecordings}</a
+                >
                 {#if cameras.detector}
                   <a role="menuitem" href="#detection?cams={encodeURIComponent(c.id)}">
-                    Ver detecções
+                    {t.live.seeDetections}
                   </a>
                 {/if}
                 <button class="ghost" role="menuitem" onclick={() => capture(c.id)}>
-                  Baixar imagem agora
+                  {t.live.downloadImage}
                 </button>
                 <button class="ghost" role="menuitem" onclick={() => remove(c.id)}>
-                  Remover da visualização
+                  {t.live.removeFromView}
                 </button>
               </div>
             {/if}
@@ -1199,8 +1200,8 @@
           onclick={() => {
             go(-1);
           }}
-          aria-label="câmera anterior"
-          title="câmera anterior (←)"
+          aria-label={t.common.previousCamera}
+          title={t.live.previousHint}
         >
           <Icon name="chevronLeft" size={22} />
         </button>
@@ -1209,8 +1210,8 @@
           onclick={() => {
             go(1);
           }}
-          aria-label="próxima câmera"
-          title="próxima câmera (→)"
+          aria-label={t.common.nextCamera}
+          title={t.live.nextHint}
         >
           <Icon name="chevronDir" size={22} />
         </button>
@@ -1221,10 +1222,10 @@
 
   {#if !visible.length && !showPicker}
     {#if cameras.list.length}
-      <p class="empty">Selecione as câmeras para visualizar.</p>
+      <p class="empty">{t.live.selectCameras}</p>
     {:else if cameras.error}
       <!-- An empty list because the load failed is not "no cameras". -->
-      <p class="empty">Não deu para carregar as câmeras: {cameras.error}</p>
+      <p class="empty">{t.common.camerasLoadFailed(cameras.error)}</p>
     {:else if !cameras.loading}
       <!-- Without the `loading` guard, "nenhuma câmera" flashed on every
            opening of the screen, in the interval while the list was still being

@@ -7,6 +7,7 @@
 
 import { context2d } from './canvas.ts';
 import { tokenColor } from './theme.svelte.ts';
+import { t } from './i18n/language.ts';
 
 export interface Family {
   name: string;
@@ -26,11 +27,33 @@ export type FamilyName = 'person' | 'vehicle' | 'animal';
 // The three families, in priority order: `person` is what detection exists to
 // find, `animal` is what matters least. The priority decides who stays on top
 // when two marks overlap and who gets the icon slot when not all fit. The
-// family name is what the server sends in `family`.
+// family name is what the server sends in `family`. The `name` shown is a
+// getter: this module loads before the catalog does.
 export const FAMILIES: Readonly<Record<FamilyName, Family>> = {
-  person: { name: 'pessoa', color: '#3fb950', token: '--person', priority: 0 },
-  vehicle: { name: 'veículo', color: '#a371f7', token: '--vehicle', priority: 1 },
-  animal: { name: 'animal', color: '#db61a2', token: '--animal', priority: 2 },
+  person: {
+    get name() {
+      return t.families.person;
+    },
+    color: '#3fb950',
+    token: '--person',
+    priority: 0,
+  },
+  vehicle: {
+    get name() {
+      return t.families.vehicle;
+    },
+    color: '#a371f7',
+    token: '--vehicle',
+    priority: 1,
+  },
+  animal: {
+    get name() {
+      return t.families.animal;
+    },
+    color: '#db61a2',
+    token: '--animal',
+    priority: 2,
+  },
 };
 
 // A family the server sends and this screen doesn't know yet is drawn in gray
@@ -55,30 +78,17 @@ export const byPriority = (families: readonly string[]) =>
   [...families].sort((a, b) => family(a).priority - family(b).priority);
 
 // The families spelled out, for the name the screen reader reads on a
-// thumbnail: "pessoa, animal".
+// thumbnail: "person, animal".
 export const familyNames = (families: readonly string[]) =>
   byPriority(families)
     .map((f) => family(f).name)
     .join(', ');
 
-// The model's classes (COCO names, as the detector returns them) in Portuguese,
-// for the pointer hint. It mirrors `ClassFamilies` in
-// internal/detect/params.go; a class missing from it shows up with its raw
-// name.
-export const CLASS_NAME: Readonly<Record<string, string>> = {
-  person: 'pessoa',
-  bicycle: 'bicicleta',
-  car: 'carro',
-  motorcycle: 'moto',
-  bus: 'ônibus',
-  truck: 'caminhão',
-  train: 'trem',
-  cat: 'gato',
-  dog: 'cachorro',
-  horse: 'cavalo',
-  sheep: 'ovelha',
-  cow: 'vaca',
-};
+// A model's class (the COCO name, as the object detector returns it) in the
+// language of the screen, for the pointer hint and the boxes. A class missing
+// from the catalog shows up with its raw name.
+export const className = (cls: string): string =>
+  Object.hasOwn(t.classes, cls) ? ((t.classes as Record<string, string>)[cls] ?? cls) : cls;
 
 // Every icon is drawn in a 0..1 square and scaled by `drawIcon`, so the same
 // drawing serves at 14px and at 20px.

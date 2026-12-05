@@ -10,6 +10,7 @@
 
 import { mediaURL, messageOf, media } from './api.ts';
 import type { Segment } from './api.ts';
+import { t } from './i18n/language.ts';
 
 // How much to keep buffered ahead and behind. Ahead covers Wi-Fi latency;
 // behind allows going back a few seconds without refetching everything. The one
@@ -448,7 +449,7 @@ export class Player {
   // The init generation of a segment, by the index the timeline sends.
   #genDe(index: number) {
     const g = this.#gens[index];
-    if (g === undefined) throw new Error('segmento sem init na timeline');
+    if (g === undefined) throw new Error(t.media.segmentWithoutInit);
     return g;
   }
 
@@ -472,7 +473,7 @@ export class Player {
     // MediaSource.
     if (seek !== this.#generation) return;
     if (!MediaSource.isTypeSupported(mime)) {
-      throw new Error(`este navegador não reproduz ${mime}`);
+      throw new Error(t.media.cannotPlay(mime));
     }
 
     // Swapping the src zeroes playbackRate. Before, that only happened on a
@@ -656,7 +657,7 @@ export class Player {
       sb.addEventListener(
         'error',
         () => {
-          rej(new Error('falha ao anexar segmento'));
+          rej(new Error(t.media.appendFailed));
         },
         {
           once: true,

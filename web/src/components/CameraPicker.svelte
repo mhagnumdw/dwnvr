@@ -18,6 +18,7 @@
   so instead of "nenhuma câmera cadastrada", which would be false.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import type { Camera } from '../lib/api.ts';
 
   let {
@@ -40,7 +41,7 @@
 <div class="chips">
   {#if cameras.length}
     <button class="camchip all" onclick={onall}>
-      {all ? 'limpar' : 'todas'}
+      {all ? t.cameraPicker.clear : t.cameraPicker.all}
     </button>
     {#each cameras as c (c.id)}
       <button
@@ -53,9 +54,9 @@
       </button>
     {/each}
   {:else if error}
-    <p class="muted small">Não deu para carregar as câmeras: {error}</p>
+    <p class="muted small">{t.common.camerasLoadFailed(error)}</p>
   {:else}
-    <p class="muted small">nenhuma câmera cadastrada</p>
+    <p class="muted small">{t.cameraPicker.none}</p>
   {/if}
 </div>
 

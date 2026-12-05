@@ -8,6 +8,7 @@
   being able to navigate. It is the same permissive mode as DayPicker.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import DayPicker from './DayPicker.svelte';
   import Icon from './Icon.svelte';
   import { dayKey, parseDay } from '../lib/format.ts';
@@ -42,7 +43,7 @@
       if (previous) onchange(previous);
     }}
     disabled={!previous}
-    aria-label="dia anterior"
+    aria-label={t.dayNav.previous}
   >
     <Icon name="chevronLeft" size={18} />
   </button>
@@ -53,7 +54,7 @@
       if (next) onchange(next);
     }}
     disabled={!next}
-    aria-label="próximo dia"
+    aria-label={t.dayNav.next}
   >
     <Icon name="chevronDir" size={18} />
   </button>

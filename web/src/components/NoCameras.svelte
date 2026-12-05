@@ -11,14 +11,15 @@
   The viewer does not see the link: the camera form is the admin's.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { isAdmin } from '../lib/state.svelte.ts';
 
   let { link = true } = $props();
 </script>
 
 <div class="empty">
-  <p>Nenhuma câmera cadastrada ainda.</p>
-  {#if link && isAdmin()}<a href="#cams">Cadastrar câmera</a>{/if}
+  <p>{t.noCameras.none}</p>
+  {#if link && isAdmin()}<a href="#cams">{t.noCameras.register}</a>{/if}
 </div>
 
 <style>

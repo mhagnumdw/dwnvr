@@ -12,6 +12,7 @@
   properties `--stroke` (icon thickness) and `--pad-x`.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import Icon from './Icon.svelte';
 
   let {
@@ -36,12 +37,12 @@
   class:all
   {onclick}
   aria-expanded={isOpen}
-  aria-label={all ? `câmeras: todas as ${total}` : `câmeras: ${checkedList} de ${total}`}
+  aria-label={all ? t.camerasButton.all(total) : t.camerasButton.some(checkedList, total)}
 >
   <!-- Camcorder drawn by hand, in the stroke of the icons beside it: the ☰ said
        "menu", and the button opens the camera list. -->
   <Icon name="camera" size={16} stroke="var(--stroke, 1.8)" />
-  <span class="text">câmeras</span>
+  <span class="text">{t.camerasButton.label}</span>
   <span class="mono">{checkedList}<span class="total">/{total}</span></span>
 </button>
 

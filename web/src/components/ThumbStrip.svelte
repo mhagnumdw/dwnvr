@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { MarkedObject, Segment } from '../lib/api.ts';
@@ -245,7 +246,7 @@
   {/each}
 
   {#if !tiles.length}
-    <span class="muted small">sem gravação neste dia</span>
+    <span class="muted small">{t.common.noRecordingThisDay}</span>
   {/if}
 </div>
 

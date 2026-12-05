@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   // Playback clock that also accepts a typed time.
   //
   // It is an <input> all the time, not a text that becomes a field on click:
@@ -79,8 +80,8 @@
     enterkeyhint="go"
     autocomplete="off"
     spellcheck="false"
-    aria-label="horário; digite outro para ir até ele"
-    title="Clique para ir a um horário"
+    aria-label={t.clock.label}
+    title={t.clock.hint}
     onfocus={openNow}
     onblur={() => (editing = false)}
     oninput={typeIn}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   // The button to enter and exit fullscreen: the four corners pointing outward,
   // and inward when it is already on. WHAT goes fullscreen is decided by
   // whoever uses it, through `onclick`.
@@ -23,8 +24,8 @@
   ondblclick={(e) => {
     e.stopPropagation();
   }}
-  aria-label={active ? 'sair da tela cheia' : 'tela cheia'}
-  title={active ? 'sair da tela cheia (Esc)' : 'tela cheia (ou duplo clique no vídeo)'}
+  aria-label={active ? t.fullscreen.leave : t.fullscreen.enter}
+  title={active ? t.fullscreen.leaveHint : t.fullscreen.enterHint}
 >
   <Icon name={active ? 'fullscreenExit' : 'fullscreen'} size={22} />
 </button>

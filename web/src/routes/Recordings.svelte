@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { cameras, loadCameras } from '../lib/state.svelte.ts';
   import { currentParams, write, scene } from '../lib/route.svelte.ts';
@@ -188,11 +189,15 @@
 
   function toggleThumbnails() {
     showThumbs = !showThumbs;
-    buttonNotice(showThumbs ? 'Miniaturas exibidas' : 'Miniaturas ocultas');
+    buttonNotice(showThumbs ? t.recordings.thumbnailsShown : t.recordings.thumbnailsHidden);
   }
 
   // No boxes -> boxes -> boxes with labels -> no boxes.
-  const BOXES_STATES = ['sem caixas', 'caixas', 'caixas + rótulos'] as const;
+  const BOXES_STATES = [
+    t.recordings.noBoxes,
+    t.recordings.boxes,
+    t.recordings.boxesLabels,
+  ] as const;
   const boxesState = $derived(!showBoxes ? 0 : showLabels ? 2 : 1);
 
   function toggleBoxes() {
@@ -200,11 +205,8 @@
     showBoxes = next > 0;
     showLabels = next === 2;
     buttonNotice(
-      [
-        'Caixas de detecção ocultas',
-        'Caixas de detecção exibidas, sem rótulos',
-        'Caixas de detecção exibidas, com rótulos',
-      ][next] ?? '',
+      [t.recordings.boxesHidden, t.recordings.boxesNoLabels, t.recordings.boxesWithLabels][next] ??
+        '',
     );
   }
 
@@ -571,14 +573,13 @@
     // the segment before it, and for the 10 min one the server would reject
     // with 400 (maxExportSpan).
     const first = timeline.segments.find(([s, d]) => s + d > from);
-    if (!first || first[0] >= from + min * 60_000) return { error: 'sem gravação nesse trecho' };
+    if (!first || first[0] >= from + min * 60_000) return { error: t.recordings.noRecordingInSpan };
     const to = first[0] + min * 60_000;
 
     const sel = timeline.segments.filter(([s, d]) => s + d > first[0] && s < to);
     // An MP4 can only have one init, so the server rejects an interval that
     // changes generation (internal/api/recordings.go:327).
-    if (sel.some(([, , gi]) => gi !== first[2]))
-      return { error: 'o trecho atravessa uma troca de codec' };
+    if (sel.some(([, , gi]) => gi !== first[2])) return { error: t.recordings.codecChange };
 
     return { start: first[0], to };
   }
@@ -638,8 +639,8 @@
     const name = cameras.list.find((c) => c.id === cam)?.name ?? cam;
     const ms = player.currentMs;
     scene.text = ms
-      ? `${name}, ${shortDay(ms)} às ${hhmmss(ms)}`
-      : `${name}, ${shortDay(parseDay(day).getTime())}`;
+      ? t.recordings.share(name, shortDay(ms), hhmmss(ms))
+      : t.recordings.shareDay(name, shortDay(parseDay(day).getTime()));
   });
 
   onMount(async () => {
@@ -1002,13 +1003,13 @@
     menu = null;
     if (!plan?.start) return;
     exportMin = min;
-    buttonNotice(`Baixando ${min} min de vídeo a partir de ${hhmmss(plan.start)}`);
+    buttonNotice(t.recordings.downloadingVideo(min, hhmmss(plan.start)));
     location.href = mediaURL.export(cam, plan.start, plan.to);
   }
 
   async function capture() {
     menu = null;
-    buttonNotice(`Baixando a imagem das ${hhmmss(player.currentMs)}`);
+    buttonNotice(t.recordings.downloadingImage(hhmmss(player.currentMs)));
     // The name follows the same convention as the export
     // (cam_AAAA-MM-DD_HH-MM-SS), so the image and the video of the same instant
     // sit side by side in the folder. And the instant is the one SHOWN, not the
@@ -1043,7 +1044,7 @@
 >
   {#if !cameras.list.length && cameras.error}
     <!-- An empty list because the load failed is not "nenhuma câmera". -->
-    <p class="empty">Não deu para carregar as câmeras: {cameras.error}</p>
+    <p class="empty">{t.common.camerasLoadFailed(cameras.error)}</p>
   {:else if !cameras.list.length && !cameras.loading}
     <NoCameras />
   {:else}
@@ -1055,7 +1056,7 @@
             shiftCam(-1);
           }}
           disabled={cameras.list.length < 2}
-          aria-label="câmera anterior"
+          aria-label={t.common.previousCamera}
         >
           <Icon name="chevronLeft" size={18} />
         </button>
@@ -1065,7 +1066,7 @@
           onchange={(e) => {
             e.currentTarget.blur();
           }}
-          aria-label="câmera"
+          aria-label={t.recordings.camera}
         >
           {#each cameras.list as c (c.id)}
             <option value={c.id}>{c.name}</option>
@@ -1077,7 +1078,7 @@
             shiftCam(1);
           }}
           disabled={cameras.list.length < 2}
-          aria-label="próxima câmera"
+          aria-label={t.common.nextCamera}
         >
           <Icon name="chevronDir" size={18} />
         </button>
@@ -1153,9 +1154,9 @@
            before, three notices fought for the same corner, and the capture
            notice arrives precisely when "carregando…" may be lit. -->
         <div class="notices">
-          {#if player.buffering || loading}<span class="badge">carregando…</span>{/if}
+          {#if player.buffering || loading}<span class="badge">{t.common.loading}</span>{/if}
           {#if !loading && !error && !timeline.segments.length}
-            <span class="badge">sem gravação neste dia</span>
+            <span class="badge">{t.common.noRecordingThisDay}</span>
           {/if}
           {#if player.error}<span class="badge bad">{player.error}</span>{/if}
           {#if error}<span class="badge bad">{error}</span>{/if}
@@ -1164,7 +1165,7 @@
         {#if jumpHint}
           <div class="half-moon" class:right={jumpHint.side > 0} out:fade={{ duration: 250 }}>
             <Icon name={jumpHint.side < 0 ? 'skipLeft' : 'skipRight'} size={26} />
-            <span>{jumpHint.sum} segundos</span>
+            <span>{t.recordings.seconds(jumpHint.sum)}</span>
           </div>
         {/if}
         {#if !inFullscreen}
@@ -1192,7 +1193,7 @@
             onclick={() => {
               player.toggle();
             }}
-            aria-label={player.playing ? 'pausar' : 'tocar'}
+            aria-label={player.playing ? t.recordings.pause : t.recordings.play}
           >
             <Icon name={player.playing ? 'pause' : 'play'} size={18} />
           </button>
@@ -1210,7 +1211,7 @@
               // Senão as setas seguintes trocariam a velocidade, e não pulariam.
               e.currentTarget.blur();
             }}
-            aria-label="velocidade"
+            aria-label={t.recordings.speed}
           >
             {#each RATES as r (r)}<option value={r}>{taxa(r)}</option>{/each}
           </select>
@@ -1229,7 +1230,7 @@
                   ir(-1);
                 }}
                 disabled={cameras.list.length < 2}
-                aria-label="câmera anterior"
+                aria-label={t.common.previousCamera}
               >
                 <Icon name="chevronLeft" size={18} />
               </button>
@@ -1242,7 +1243,7 @@
                   ir(1);
                 }}
                 disabled={cameras.list.length < 2}
-                aria-label="próxima câmera"
+                aria-label={t.common.nextCamera}
               >
                 <Icon name="chevronDir" size={18} />
               </button>
@@ -1257,11 +1258,9 @@
               class="ghost pin"
               class:on={pinnedControls}
               onclick={() => (pinnedControls = !pinnedControls)}
-              aria-label="fixar os controles"
+              aria-label={t.recordings.pin}
               aria-pressed={pinnedControls}
-              title={pinnedControls
-                ? 'soltar os controles: somem sozinhos com o vídeo tocando'
-                : 'fixar os controles embaixo do vídeo'}
+              title={pinnedControls ? t.recordings.unpinHint : t.recordings.pinHint}
             >
               <Icon name="pin" size={22} />
             </button>
@@ -1273,11 +1272,11 @@
               class="ghost ib"
               class:on={showThumbs}
               onclick={toggleThumbnails}
-              aria-label={showThumbs ? 'ocultar miniaturas' : 'exibir miniaturas'}
+              aria-label={showThumbs ? t.recordings.hideThumbnails : t.recordings.showThumbnails}
               aria-pressed={showThumbs}
             >
               <Icon name="thumbnails" size={20} />
-              <span class="label" bind:this={buttonLabel}>miniaturas</span>
+              <span class="label" bind:this={buttonLabel}>{t.recordings.thumbnails}</span>
             </button>
             <!-- Only with an object in the day, like the legend colors: a camera
            without detection has no box to show. -->
@@ -1286,7 +1285,7 @@
                 class="ghost ib"
                 class:on={showBoxes}
                 onclick={toggleBoxes}
-                aria-label="caixas de detecção: {BOXES_STATES[boxesState]}. Toque para trocar"
+                aria-label={t.recordings.boxesState(BOXES_STATES[boxesState])}
               >
                 <Icon name={showLabels && showBoxes ? 'boxesLabel' : 'boxes'} size={20} />
                 <span class="label">{BOXES_STATES[boxesState]}</span>
@@ -1296,25 +1295,26 @@
               <button
                 class="ghost ib"
                 onclick={() => (menu = menu === 'baixar' ? null : 'baixar')}
-                aria-label="baixar imagem ou vídeo"
+                aria-label={t.recordings.downloadMenu}
                 aria-haspopup="menu"
                 aria-expanded={menu === 'baixar'}
               >
                 <Icon name="download" size={20} />
-                <span class="label">baixar</span>
+                <span class="label">{t.recordings.download}</span>
               </button>
               {#if menu === 'baixar'}
                 <div class="pop above" role="menu">
-                  <div class="title">Baixar</div>
+                  <div class="title">{t.recordings.downloadTitle}</div>
                   <button
                     class="image"
                     role="menuitem"
                     onclick={capture}
                     disabled={!player.currentMs}
                   >
-                    <Icon name="image" size={18} /> Imagem deste instante
+                    <Icon name="image" size={18} />
+                    {t.recordings.imageNow}
                   </button>
-                  <div class="title">Vídeo a partir deste instante</div>
+                  <div class="title">{t.recordings.videoFrom}</div>
                   <div class="durations">
                     {#each plans as { min, plan } (min)}
                       <button
@@ -1326,7 +1326,7 @@
                         disabled={!plan?.start}
                         title={plan?.error}
                       >
-                        {min} min
+                        {t.recordings.minutes(min)}
                       </button>
                     {/each}
                   </div>
@@ -1336,7 +1336,7 @@
                     <p class="field-error small">
                       {fieldError.min === DURATIONS[0]
                         ? ''
-                        : `de ${fieldError.min} min em diante: `}{fieldError.plan.error}
+                        : t.recordings.fromMinutes(fieldError.min)}{fieldError.plan.error}
                     </p>
                   {/if}
                 </div>
@@ -1389,10 +1389,10 @@
          the legend scrolls sideways and would clip it. -->
     <div class="footer anchor" bind:offsetHeight={captionHeight}>
       <div class="legend muted small row wrap">
-        <span><i class="has"></i> com gravação</span>
-        <span><i class="gap"></i> sem gravação</span>
+        <span><i class="has"></i> {t.recordings.withRecording}</span>
+        <span><i class="gap"></i> {t.recordings.withoutRecording}</span>
         {#if events.length}
-          <span><i class="heat"></i> movimento</span>
+          <span><i class="heat"></i> {t.recordings.motion}</span>
         {/if}
         <!-- All three, and not just the day's: the legend explains the color
            before it appears, and doesn't change size with every new mark. -->
@@ -1404,16 +1404,15 @@
         <button
           class="ghost info"
           onclick={() => (menu = menu === 'gestos' ? null : 'gestos')}
-          aria-label="gestos da timeline"
+          aria-label={t.recordings.gestures}
           aria-expanded={menu === 'gestos'}
         >
           <Icon name="info" size={16} />
         </button>
       </div>
       {#if menu === 'gestos'}
-        <div class="pop above gestures" role="dialog" aria-label="gestos da timeline">
-          toque para pular · arraste para navegar · duplo toque aproxima, dois dedos afastam · pince
-          ou role para dar zoom
+        <div class="pop above gestures" role="dialog" aria-label={t.recordings.gestures}>
+          {t.recordings.gesturesText}
         </div>
       {/if}
     </div>

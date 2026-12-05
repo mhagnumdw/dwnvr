@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   // The time interval of the Detections screen: off, it is a button with the
   // clock, which opens the "De" and "Até" fields; on, it becomes a chip with
   // the two times and the ✕ that turns it off. Tapping the times on the chip
@@ -70,18 +71,18 @@
         class="ghost hours mono"
         onclick={openFields}
         aria-expanded={isOpen}
-        title="mudar o intervalo"
-        aria-label="intervalo de {hour(interval.from)} até {hour(interval.to)}; mudar"
+        title={t.timeRange.change}
+        aria-label={t.timeRange.chip(hour(interval.from), hour(interval.to))}
       >
         <Icon name="clock" size={14} stroke={2.4} />
         {hour(interval.from)} – {hour(interval.to)}
-        {#if interval.to < interval.from}<small>(dia seguinte)</small>{/if}
+        {#if interval.to < interval.from}<small>{t.timeRange.nextDay}</small>{/if}
       </button>
       <button
         class="ghost clear"
         onclick={clear}
-        aria-label="limpar o intervalo"
-        title="limpar o intervalo"
+        aria-label={t.timeRange.clear}
+        title={t.timeRange.clear}
       >
         <Icon name="close" size={16} stroke={2.2} />
       </button>
@@ -91,28 +92,31 @@
       class="ghost open"
       onclick={openFields}
       aria-expanded={isOpen}
-      aria-label="intervalo de horário"
-      title="mostrar só um intervalo de horário"
+      aria-label={t.timeRange.open}
+      title={t.timeRange.openHint}
     >
       <Icon name="clock" size={16} stroke={2.2} />
-      <span class="label">intervalo</span>
+      <span class="label">{t.timeRange.button}</span>
     </button>
   {/if}
 
   {#if isOpen}
-    <div class="popover" role="dialog" aria-label="intervalo de horário">
+    <div class="popover" role="dialog" aria-label={t.timeRange.open}>
       <div class="fields">
-        <TimeField label="De" value={from} onchange={changeFrom} onenter={apply} focusNow />
-        <TimeField label="Até" value={to} onchange={changeTo} onenter={apply} />
+        <TimeField
+          label={t.timeRange.from}
+          value={from}
+          onchange={changeFrom}
+          onenter={apply}
+          focusNow
+        />
+        <TimeField label={t.timeRange.to} value={to} onchange={changeTo} onenter={apply} />
       </div>
-      <p class="hint">
-        Se o "até" for menor que o "de", o intervalo vai até o dia seguinte: 22:00 até 06:00 é a
-        noite.
-      </p>
+      <p class="hint">{t.timeRange.hint}</p>
       <div class="actions">
-        {#if interval}<button class="ghost" onclick={clear}>limpar</button>{/if}
+        {#if interval}<button class="ghost" onclick={clear}>{t.timeRange.clearShort}</button>{/if}
         <button class="primary" onclick={apply} disabled={from === null || to === null}
-          >aplicar</button
+          >{t.timeRange.apply}</button
         >
       </div>
     </div>
