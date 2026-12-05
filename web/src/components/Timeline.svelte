@@ -3,7 +3,7 @@
   import { context2d } from '../lib/canvas.ts';
   import { tokenColor } from '../lib/theme.svelte.ts';
   import { hhmm, hhmmss } from '../lib/format.ts';
-  import { family, iconOf, drawIcon, CLASS_NAME } from '../lib/icons.ts';
+  import { family, iconOf, drawIcon, className } from '../lib/icons.ts';
   import type { IconName } from '../lib/icons.ts';
 
   interface Props {
@@ -317,7 +317,7 @@
   }
 
   function describe(gr: Group) {
-    return gr.marks.map((m) => CLASS_NAME[m.class] ?? m.class).join(' + ');
+    return gr.marks.map((m) => className(m.class)).join(' + ');
   }
 
   function draw() {

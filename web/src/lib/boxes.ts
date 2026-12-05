@@ -10,8 +10,9 @@
 // and tied to it by a stroke, so no label covers any object.
 
 import type { Box } from './api.ts';
-import { family, iconOf, drawIcon, CLASS_NAME } from './icons.ts';
+import { family, iconOf, drawIcon, className } from './icons.ts';
 import type { IconName } from './icons.ts';
+import { score } from './format.ts';
 
 interface Point {
   x: number;
@@ -177,8 +178,8 @@ export function place<M extends ObjectDetectorMark>(
 }
 
 function textFor(m: ObjectDetectorMark) {
-  const name = CLASS_NAME[m.class] ?? m.class;
-  return `${name} ${m.score.toFixed(2).replace('.', ',')}`;
+  const name = className(m.class);
+  return `${name} ${score(m.score)}`;
 }
 
 // The places where a label can sit: on the four sides of the box, sliding along

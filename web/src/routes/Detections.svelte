@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   // Detections: the object detections from all cameras in a single grid, newest
   // to oldest, grouped by hour.
   //
@@ -29,7 +30,7 @@
   import { FAMILIES, FAMILY_NAMES, family, iconURL, familyNames, pageColor } from '../lib/icons.ts';
   import type { FamilyName } from '../lib/icons.ts';
   import { BOX_SLACK_PX } from '../lib/boxes.ts';
-  import { hhmmss, ddmm, dayKey, parseDay, hourOfMinute } from '../lib/format.ts';
+  import { hhmmss, ddmm, dayKey, parseDay, hourOfMinute, score } from '../lib/format.ts';
   import { notify, closeNotice } from '../lib/snackbar.svelte.ts';
   import {
     RULES,
@@ -261,7 +262,7 @@
     const ids = [...new Set(d.objects.flatMap((o) => o.alertAreas ?? []))];
     return ids.map((id) => {
       const a = registered.get(`${d.cam}/${id}`);
-      return { id, name: a?.name ?? 'área apagada', points: a?.points ?? null };
+      return { id, name: a?.name ?? t.common.deletedArea, points: a?.points ?? null };
     });
   }
 
@@ -530,8 +531,7 @@
     const d = new Date(ms);
     return `${dayKey(d)}T${d.getHours()}`;
   };
-  const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  const longDay = (ms: number) => `${WEEK[new Date(ms).getDay()]}, ${ddmm(ms)}`;
+  const longDay = (ms: number) => `${t.detections.weekdays[new Date(ms).getDay()]}, ${ddmm(ms)}`;
 
   // The rows in screen order, each with the `y` where it starts. `rowOf[i]`
   // says which row holds detection i, to find the anchor after a swap.
@@ -552,7 +552,7 @@
           k: `h${h}`,
           y,
           height: HOUR_PX,
-          label: `${String(d.getHours()).padStart(2, '0')}h`,
+          label: t.detections.hour(String(d.getHours()).padStart(2, '0')),
           day: longDay(ms),
         });
         y += HOUR_PX;
@@ -796,8 +796,6 @@
     return out;
   }
 
-  const score = (v: number) => v.toFixed(2).replace('.', ',');
-
   const pct = (v: number) => `${Math.min(1, Math.max(0, v)) * 100}%`;
 
   // The box with the same slack as the video and the sheet (BOX_SLACK_PX),
@@ -985,9 +983,9 @@
     undoNotice = notify(
       {
         strong: names[cam] ?? cam,
-        text: 'oculta',
+        text: t.detections.hidden,
         action: {
-          label: 'desfazer',
+          label: t.detections.undo,
           run: () => {
             undo(before);
           },
@@ -1130,13 +1128,13 @@
       ed = stillOpen();
       if (!ed) return;
       if (last === null) {
-        ed.error = 'esta câmera ainda não tem gravação para desenhar em cima';
+        ed.error = t.detections.noRecordingToDraw;
         return;
       }
       ed.background = { kind: 'video', url: mediaURL.thumb(cam, last) };
     } catch (e) {
       const ed = stillOpen();
-      if (ed) ed.error = `não deu para buscar um quadro: ${messageOf(e)}`;
+      if (ed) ed.error = t.detections.frameFailed(messageOf(e));
     }
   }
 
@@ -1176,7 +1174,7 @@
       // changed afterwards.
       if (cameras.error) throw new Error(cameras.error);
       const registry = cameras.list.find((c) => c.id === id);
-      if (!registry) throw new Error('a câmera saiu do cadastro');
+      if (!registry) throw new Error(t.detections.cameraGone);
       const { dir: _dir, ...cam } = registry;
       const newOne = { name, rule, points: registryPoints(points) };
       const r = await api.saveCamera({ ...cam, areas: [...(cam.areas ?? []), newOne] });
@@ -1190,7 +1188,7 @@
       }
       void restart(target.stayAt);
     } catch (e) {
-      throw new Error(`não deu para salvar: ${messageOf(e)}`, { cause: e });
+      throw new Error(t.detections.saveFailed(messageOf(e)), { cause: e });
     }
   }
 
@@ -1255,8 +1253,8 @@
   // What the chip says: the area's name when there is just one, or how many.
   const chipLabel = $derived.by(() => {
     const n = checkedAreas.length + (area ? 1 : 0);
-    if (n !== 1) return { name: `${n} áreas`, where: '' };
-    if (area) return { name: names[area.cam] ?? area.cam, where: 'área' };
+    if (n !== 1) return { name: t.detections.areaCount(n), where: '' };
+    if (area) return { name: names[area.cam] ?? area.cam, where: t.detections.areaWhere };
     const a = registered.get(checkedAreas[0] ?? '');
     return { name: a?.name ?? '', where: a ? (names[a.cam] ?? a.cam) : '' };
   });
@@ -1350,7 +1348,7 @@
       <DayNav
         value={interval?.day ?? topDay}
         days={daysWithDetection}
-        material="detecção"
+        material={t.detections.material}
         counts={detectionsPerDay}
         onchange={goToDay}
         onopen={() => {
@@ -1369,11 +1367,11 @@
             class="ghost open-area"
             onclick={() => (openedArea = !openedArea)}
             aria-expanded={openedArea}
-            aria-label="filtrar por área"
-            title="mostrar só as detecções dentro de uma área da imagem"
+            aria-label={t.detections.filterByArea}
+            title={t.detections.areaHint}
           >
             <Icon name="area" size={16} stroke={2.2} />
-            <span class="label">área</span>
+            <span class="label">{t.detections.area}</span>
           </button>
           {#if openedArea}
             {@render areasPopover()}
@@ -1399,9 +1397,9 @@
                 onclick={reopenArea}
                 aria-expanded={anyRegistered ? openedArea : undefined}
                 title={area && !anyRegistered
-                  ? `mudar a área (${RULES[area.rule].name})`
-                  : 'mudar as áreas'}
-                aria-label="{chipLabel.name}{chipLabel.where ? `, ${chipLabel.where}` : ''}; mudar"
+                  ? t.detections.changeArea(RULES[area.rule].name)
+                  : t.detections.changeAreas}
+                aria-label={t.detections.chip(chipLabel.name, chipLabel.where)}
               >
                 <span class="stack">
                   {#each chipThumbnails as m, i (i)}
@@ -1418,8 +1416,8 @@
               <button
                 class="ghost clear"
                 onclick={clearArea}
-                aria-label="limpar as áreas"
-                title="limpar as áreas"
+                aria-label={t.detections.clearAreas}
+                title={t.detections.clearAreas}
               >
                 <Icon name="close" size={16} stroke={2.2} />
               </button>
@@ -1432,7 +1430,7 @@
       </div>
     {/if}
 
-    <div class="families" role="group" aria-label="famílias">
+    <div class="families" role="group" aria-label={t.detections.families}>
       {#each FAMILY_ORDER as f (f)}
         {@const on = checkedFamilies === null || checkedFamilies.includes(f)}
         <button
@@ -1440,7 +1438,9 @@
           class:on
           aria-pressed={on}
           aria-label={FAMILIES[f].name}
-          title={on ? `ocultar ${FAMILIES[f].name}` : `mostrar ${FAMILIES[f].name}`}
+          title={on
+            ? t.detections.hideFamily(FAMILIES[f].name)
+            : t.detections.showFamily(FAMILIES[f].name)}
           onclick={() => toggleFamily(f)}
         >
           <img src={iconURL(f, 14, pageColor(FAMILIES[f]))} alt="" width="14" height="14" />
@@ -1452,50 +1452,48 @@
           class="ghost family alerts"
           class:on={onlyAlerts}
           aria-pressed={onlyAlerts}
-          aria-label="só alertas"
-          title={onlyAlerts
-            ? 'mostrar todas as detecções'
-            : 'mostrar só as detecções que alertaram'}
+          aria-label={t.detections.onlyAlerts}
+          title={onlyAlerts ? t.detections.showAll : t.detections.showAlerted}
           onclick={toggleAlerts}
         >
           <Icon name="bell" size={14} stroke={2.4} />
-          <span class="label">só alertas</span>
+          <span class="label">{t.detections.onlyAlerts}</span>
         </button>
       {/if}
     </div>
 
-    <div class="controls" role="group" aria-label="miniaturas">
+    <div class="controls" role="group" aria-label={t.detections.thumbnails}>
       <button
         class="ghost"
         class:on={withBoxes}
         aria-pressed={withBoxes}
-        aria-label="caixas"
-        title={withBoxes ? 'esconder as caixas dos objetos' : 'mostrar as caixas dos objetos'}
+        aria-label={t.detections.boxes}
+        title={withBoxes ? t.detections.hideBoxes : t.detections.showBoxes}
         onclick={() => (withBoxes = !withBoxes)}
       >
         <Icon name="boxes" size={14} stroke={2.4} />
-        <span class="label">caixas</span>
+        <span class="label">{t.detections.boxes}</span>
       </button>
       <button
         class="ghost"
         class:on={refreshing}
         aria-pressed={refreshing}
-        aria-label="atualizar"
+        aria-label={t.detections.refresh}
         title={refreshing
-          ? 'parar de buscar sozinho as detecções novas'
-          : `buscar sozinho as detecções novas, a cada ${NEW_POLL_MS / 1000} s`}
+          ? t.detections.stopRefresh
+          : t.detections.startRefresh(NEW_POLL_MS / 1000)}
         onclick={toggleRefresh}
       >
         <Icon name="refresh" size={14} stroke={2.4} />
-        <span class="label">atualizar</span>
+        <span class="label">{t.detections.refresh}</span>
       </button>
       <span class="spacer"></span>
       <button
         class="ghost zoom"
         onclick={() => changeColumns(1)}
         disabled={columns >= strip.max}
-        title="miniaturas menores"
-        aria-label="miniaturas menores"
+        title={t.detections.smaller}
+        aria-label={t.detections.smaller}
       >
         <Icon name="minus" size={18} />
       </button>
@@ -1503,8 +1501,8 @@
         class="ghost zoom"
         onclick={() => changeColumns(-1)}
         disabled={columns <= strip.min}
-        title="miniaturas maiores"
-        aria-label="miniaturas maiores"
+        title={t.detections.larger}
+        aria-label={t.detections.larger}
       >
         <Icon name="plus" size={18} />
       </button>
@@ -1538,9 +1536,9 @@
 
   {#if limits && interval && endAbove && loaded && list.length}
     <div class="edge">
-      <span>fim do intervalo <strong class="mono">{hourOfMinute(interval.to)}</strong></span>
+      <span>{t.detections.rangeEnd} <strong class="mono">{hourOfMinute(interval.to)}</strong></span>
       <span>· {longDay(limits.to - 1)}</span>
-      <button class="ghost" onclick={resetInterval}>limpar intervalo</button>
+      <button class="ghost" onclick={resetInterval}>{t.detections.clearRange}</button>
     </div>
   {/if}
 
@@ -1579,9 +1577,11 @@
               <button
                 class="tile"
                 onclick={() => (isOpen = key(d))}
-                aria-label="abrir {hhmmss(d.atMs)}, {names[d.cam] ?? d.cam}, {familyNames(
-                  familiesOf(d),
-                )}"
+                aria-label={t.detections.open(
+                  hhmmss(d.atMs),
+                  names[d.cam] ?? d.cam,
+                  familyNames(familiesOf(d)),
+                )}
               >
                 <span class="image" style={imageArea(d.cam)}>
                   {#if d.hasFrame}
@@ -1646,7 +1646,7 @@
                 onclick={(e: MouseEvent & { currentTarget: HTMLButtonElement }) => {
                   openMenu(d, e);
                 }}
-                aria-label="opções da câmera {names[d.cam] ?? d.cam}"
+                aria-label={t.common.cameraOptions(names[d.cam] ?? d.cam)}
                 aria-haspopup="menu"
                 aria-expanded={menu?.k === key(d)}
                 ><span aria-hidden="true"><Icon name="menu" size="100%" /></span></button
@@ -1659,32 +1659,34 @@
   </div>
 
   {#if error}
-    <p class="empty">Não deu para buscar as detecções: {error}</p>
+    <p class="empty">{t.detections.loadFailed(error)}</p>
   {:else if !loaded}
-    <p class="empty">carregando…</p>
+    <p class="empty">{t.common.loading}</p>
   {:else if !filter}
     <p class="empty">
-      Nenhuma {checkedCams?.length === 0 ? 'câmera marcada' : 'família marcada'}.
+      {checkedCams?.length === 0 ? t.detections.noCameraChecked : t.detections.noFamilyChecked}
     </p>
   {:else if !list.length && endBelow && endAbove && interval}
     <div class="empty">
       <p>
-        Nenhuma detecção entre {hourOfMinute(interval.from)} e {hourOfMinute(interval.to)}.
+        {t.detections.noneBetween(hourOfMinute(interval.from), hourOfMinute(interval.to))}
       </p>
-      <button class="ghost" onclick={resetInterval}>limpar intervalo</button>
+      <button class="ghost" onclick={resetInterval}>{t.detections.clearRange}</button>
     </div>
   {:else if !list.length && endBelow && endAbove}
-    <p class="empty">Nenhuma detecção com esses filtros.</p>
+    <p class="empty">{t.detections.noneWithFilters}</p>
   {:else if endBelow && list.length && limits && interval}
     <div class="edge">
-      <span>início do intervalo <strong class="mono">{hourOfMinute(interval.from)}</strong></span>
+      <span
+        >{t.detections.rangeStart} <strong class="mono">{hourOfMinute(interval.from)}</strong></span
+      >
       <span>· {longDay(limits.from)}</span>
-      <button class="ghost" onclick={resetInterval}>limpar intervalo</button>
+      <button class="ghost" onclick={resetInterval}>{t.detections.clearRange}</button>
     </div>
   {:else if endBelow && list.length}
-    <p class="end muted small">Não há detecções mais antigas.</p>
+    <p class="end muted small">{t.detections.noOlder}</p>
   {:else if !endBelow}
-    <p class="end muted small">carregando…</p>
+    <p class="end muted small">{t.common.loading}</p>
   {/if}
 </div>
 
@@ -1714,16 +1716,16 @@
      each camera lists its own, to check one or several, and that camera's
      "desenhar". -->
 {#snippet areasPopover()}
-  <div class="popover popover-area" role="dialog" aria-label="áreas">
+  <div class="popover popover-area" role="dialog" aria-label={t.detections.areas}>
     {#if !anyRegistered}
-      <p class="muted small">Desenhar a área sobre a imagem de qual câmera?</p>
+      <p class="muted small">{t.detections.drawOnWhich}</p>
       <div class="cams-list">
         {#each cameras.list as c (c.id)}
           <button class="ghost" onclick={() => void openEditor(c.id)}>{c.name}</button>
         {/each}
       </div>
     {:else}
-      <p class="muted small">Só as detecções dentro das áreas marcadas. Várias somam.</p>
+      <p class="muted small">{t.detections.onlyInside}</p>
       <div class="cams-list">
         {#each cameras.list as c (c.id)}
           <div class="areas-cam">
@@ -1742,15 +1744,15 @@
                 <button
                   class="areachip on"
                   aria-pressed="true"
-                  title="tirar a área desenhada"
+                  title={t.detections.removeDrawn}
                   onclick={removeDrawn}
                 >
-                  desenhada
+                  {t.detections.drawn}
                 </button>
               {/if}
               <button class="ghost draw" onclick={() => void openEditor(c.id)}>
                 <Icon name="area" size={14} stroke={2.2} />
-                {area?.cam === c.id ? 'redesenhar' : 'desenhar'}
+                {area?.cam === c.id ? t.detections.redraw : t.detections.draw}
               </button>
             </div>
           </div>
@@ -1791,7 +1793,7 @@
     {#if m.areas}
       <button class="ghost back" role="menuitem" onclick={() => (m.areas = false)}>
         <Icon name="chevronLeft" size={14} stroke={2.4} />
-        Filtrar por área · <strong>{names[m.cam] ?? m.cam}</strong>
+        {t.detections.filterByAreaOf} <strong>{names[m.cam] ?? m.cam}</strong>
       </button>
       <hr />
       {#each areasOf(m.cam) as a (a.id)}
@@ -1817,13 +1819,13 @@
           onclick={removeMenuDrawn}
         >
           <span class="mark"><Icon name="checkmark" size={14} stroke={2.6} /></span>
-          <span class="name">desenhada</span>
+          <span class="name">{t.detections.drawn}</span>
         </button>
       {/if}
       <hr />
       <button class="ghost draw" role="menuitem" onclick={drawMenu}>
         <Icon name="area" size={14} stroke={2.2} />
-        {area?.cam === m.cam ? 'Redesenhar' : 'Desenhar'} sobre este quadro
+        {t.detections.drawOnFrame(area?.cam === m.cam)}
       </button>
     {:else}
       {#if exists(m.cam)}
@@ -1833,7 +1835,7 @@
           href="#live?cams={encodeURIComponent(m.cam)}"
           onclick={() => (menu = null)}
         >
-          Ir para o ao vivo de <strong>{names[m.cam] ?? m.cam}</strong>
+          {t.detections.goToLive} <strong>{names[m.cam] ?? m.cam}</strong>
         </a>
         <a
           class="item"
@@ -1841,10 +1843,10 @@
           href={recordingsLink(m.cam, m.atMs)}
           onclick={() => (menu = null)}
         >
-          Abrir em Gravações
+          {t.detections.openInRecordings}
         </a>
         <button class="ghost filter-area" role="menuitem" onclick={filterByMenuArea}>
-          Filtrar por área
+          {t.detections.filterByAreaItem}
           {#if areasOf(m.cam).length}
             <Icon name="chevronDir" size={14} stroke={2.4} />
           {/if}
@@ -1857,7 +1859,7 @@
           void hideCamera(m.cam);
         }}
       >
-        Ocultar a câmera <strong>{names[m.cam] ?? m.cam}</strong>
+        {t.detections.hideCamera} <strong>{names[m.cam] ?? m.cam}</strong>
       </button>
     {/if}
   </div>
