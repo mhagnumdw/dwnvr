@@ -7,6 +7,8 @@ import type { Catalog } from './pt-BR.ts';
 const enUS: Catalog = {
   common: {
     loading: 'loading…',
+    confirm: 'confirm',
+    cancel: 'cancel',
     reload: 'Reload',
     camerasLoadFailed: (error) => `Couldn't load the cameras: ${error}`,
     previousCamera: 'previous camera',
@@ -332,6 +334,293 @@ const enUS: Catalog = {
     today: (time) => `today ${time}`,
     yesterday: (time) => `yesterday ${time}`,
     days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
+  },
+
+  help: {
+    retained:
+      'Time since the oldest recording on disk, including the stretches without recording. When those add up to more than 1h, the recorded time shows too: the video that actually exists.',
+    fit: "How much recording time fits in the quota, by the average usage of what the camera has recorded so far. It's an estimate: it shrinks if the camera starts using more per day. With the quota full, it meets the retained time.",
+    sensitivity:
+      'How many times per hour, on this camera, dwnvr stops to look at the image. A higher level catches more motion and costs more CPU.',
+    levels: ['very low', 'low', 'medium', 'high', 'very high'],
+  },
+
+  areaRules: {
+    foot: 'steps on',
+    footHint:
+      'counts the feet: the middle of the bottom edge of the box has to be inside. Draw the area on the ground.',
+    touch: 'touches',
+    touchHint:
+      'the box only has to touch the area. Also catches whoever just walks in front of it.',
+    label: (name, rule) => `${name}, rule ${rule}`,
+  },
+
+  areaEditor: {
+    title: 'Area',
+    apply: 'apply',
+    nameRequired: 'Give the area a name.',
+    nameTaken: 'There is already an area with this name.',
+    points: (n) => `${n} ${n === 1 ? 'point' : 'points'}`,
+    tapAtLeast: (n) => `Tap at least ${n} points.`,
+    tapFirst: 'Tap the green point to close.',
+    fetchingFrame: 'fetching a frame from the camera…',
+    canvas: "tap to place the area's points",
+    fetching: 'fetching…',
+    refreshFrame: 'refresh the frame',
+    name: 'Name',
+    namePlaceholder: 'Gate, Garage…',
+    rules: 'when the object counts as inside',
+    undo: 'undo',
+    clear: 'clear',
+    delete: 'delete area',
+    back: 'back',
+    saving: 'saving…',
+    saveArea: 'save area',
+    full: (n) => `the camera already has ${n} areas`,
+    saveOnCameraHint: "saves the area to the camera's registration, with a name",
+    saveOnCamera: 'save to the camera',
+    help: 'Tap to place a point; tap the first one to close. Drag a point to adjust it.',
+  },
+
+  schedules: {
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    longWeekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    noDay: 'no day',
+    everyDay: 'every day',
+    wholeDay: 'all day',
+    span: (from, to) => `${from}–${to}`,
+    hourSpan: (from, to) => `${from} to ${to}`,
+  },
+
+  alertTab: {
+    enable: 'Alert on detection',
+    families: 'families that alert',
+    where: 'where',
+    anywhere: 'anywhere in the image',
+    inAreas: 'only in the checked areas',
+    drawAreasFirst: 'Draw the areas on the Areas tab to choose where the alert applies.',
+    areas: 'alert areas',
+    destination: 'Where it goes',
+    addresses: (n) => `${n} ${n === 1 ? 'address' : 'addresses'}`,
+    failing: (addresses, since, error) =>
+      `By e-mail, to ${addresses}, but failing ${since}: ${error}.`,
+    alsoMarked: 'And it is marked on the detection ("alerts only" filter).',
+    byEmailTo: (addresses) => `By e-mail, to ${addresses}:`,
+    onlyMarked: 'It is only marked on the detection ("alerts only" filter).',
+    emailOff: (smtpError, noList) =>
+      `dwnvr's e-mail is off: ${
+        smtpError
+          ? `${smtpError}. With the smtp section fixed`
+          : 'the smtp section is missing from dwnvr.yaml. With it'
+      }${
+        noList
+          ? ' and the alerts.email.to list, the alert goes out by e-mail.'
+          : ', the alert goes out by e-mail to the alerts.email.to list.'
+      }`,
+    noList:
+      'To get it by e-mail, put the addresses in alerts.email.to in dwnvr.yaml and restart dwnvr.',
+    limit:
+      "No alert doesn't mean nobody came: the alert only goes out for what the detection marks, and it doesn't catch every arrival.",
+  },
+
+  alertSchedules: {
+    section: 'the alert schedules',
+    title: 'Schedules',
+    limit: 'Limit the alert to some times',
+    anyTime: 'The alert applies at any time.',
+    timezone: (zone) => `In the server's time zone${zone ? `: ${zone}` : ''}.`,
+    list: 'The schedules',
+    schedule: 'schedule',
+    days: 'the days',
+    from: 'From',
+    to: 'To',
+    remove: 'remove this schedule',
+    empty: 'No schedule yet: mark it on the grid, or type a new one.',
+    add: 'new schedule',
+    everyNightHint: 'two schedules: every day from 22:00 to 23:59 and from 00:00 to 05:59',
+    everyNight: '+ every night',
+    weekendHint: 'Saturday and Sunday, all day',
+    weekend: '+ weekend',
+    toBeforeFrom:
+      'The "To" has to be after the "From". To go past midnight, use two schedules: one until 23:59 and another from 00:00, on the next day.',
+    chooseDaysAndTime: 'Choose the days and the time.',
+    chooseDay: 'Choose at least one day.',
+    missingTime: 'The time is missing.',
+  },
+
+  scheduleGrid: {
+    hour: (hh) => `${hh}:00`,
+    free: 'free',
+    marked: 'marked',
+    clip: (from, to) => `from ${from} to ${to}`,
+    markedClips: (clips) => `marked ${clips.join(' and ')}`,
+    touchHelp:
+      'Tap an hour to mark or unmark it. The day and the hour on the edges mark the whole column or row.',
+    mouseHelp:
+      'Click an hour to mark or unmark it, or drag for a block. The day and the hour on the edges mark the whole row or column.',
+    marking: 'marking',
+    unmarking: 'unmarking',
+    redone: 'The grid rebuilt the list',
+    redoneHow: 'each day with its own hours',
+    grid: 'the hours of the week',
+    hourAllDays: (hour) => `${hour} on every day`,
+    wholeDay: (day) => `${day}: all day`,
+  },
+
+  cameras: {
+    tabs: {
+      recording: 'Recording',
+      detection: 'Detection',
+      areas: 'Areas',
+      alert: 'Alert',
+    },
+    areasCount: (n) => `Areas (${n})`,
+    onlyIn: (names) => `only in ${names}`,
+    anyTime: 'at any time',
+    frameStoreFailed: "couldn't keep the frame",
+    noRecordingYet:
+      "This camera hasn't recorded anything yet. Save, and after the first minute of recording come back here, in edit, on the Areas tab, to draw over its image.",
+    noRecordingToDraw: 'this camera has no recording to draw over yet',
+    frameOf: (day, time) => `frame from ${day}, ${time}`,
+    needFamily: 'Check at least one family for the alert.',
+    needArea: 'Check at least one area for the alert, or choose anywhere in the image.',
+    badSchedule:
+      'There is a schedule with no day, no time, or a "To" that is not after the "From": fix it or remove it.',
+    needSchedule: 'Check at least one schedule, or uncheck "Limit the alert to some times".',
+    tooManySchedules: (n) => `Up to ${n} schedules per camera: merge or remove some.`,
+    saveTimeout: (seconds) =>
+      `The server didn't answer within ${seconds} s. Check the list before trying again: the save may have gone through.`,
+    go2rtcUnreachable: (error) => `Couldn't reach go2rtc: ${error}`,
+    stillRecording:
+      "The cameras already registered keep recording, but new ones can't be discovered.",
+    edit: 'edit',
+    deleteRecordings: 'delete recordings',
+    remove: 'remove',
+    delete: 'delete',
+    disabled: 'disabled',
+    audioChip: (audio) => `audio: ${audio}`,
+    motionChip: (level) => `motion: ${level}`,
+    usage: (used, quota) => `${used} of ${quota}`,
+    since: (day) => `Since ${day}`,
+    retained: (time) => `retained: ${time}`,
+    recorded: (time) => `recorded ${time}`,
+    fits: (days) => `fits ≈ ${days}`,
+    storageHint: "this camera's recordings folder",
+    storage: (dir) => `storage: ${dir}`,
+    alertOff: 'off',
+    available: 'Available in go2rtc',
+    refresh: 'refresh',
+    refreshHint: 'ask go2rtc again which streams it serves',
+    fileChangedBefore: 'The ',
+    fileChangedAfter:
+      ' file changed after go2rtc started. It only reads the file when it starts, so these changes are not in effect yet:',
+    fileAdded: 'new - shows up to register after the restart',
+    fileUpdated: 'configuration changed',
+    fileLeftRegistered: 'left the file - stops recording after the restart',
+    fileLeftNew: 'left the file - leaves this list after the restart',
+    restarting: 'restarting…',
+    restartGo2rtc: 'restart go2rtc',
+    restartTheGo2rtc: 'restart go2rtc',
+    clickToAdd: 'Click to add',
+    audioStream: 'audio',
+    noStreamsNoDwnvr: "Can't list the streams without an answer from dwnvr.",
+    noStreamsNoGo2rtc: "Can't list the streams while go2rtc doesn't answer.",
+    noNewStreams: 'No new stream - dwnvr already records every one go2rtc serves.',
+    explainBefore:
+      "A camera isn't registered here from scratch: dwnvr records what go2rtc delivers and keeps no camera address or password. Declare the stream in ",
+    explainAfter:
+      ' and restart go2rtc, which only reads the file when it starts. Then it shows up in this list - one click picks the quota, audio and retention, and recording starts. The same goes for changing a camera that already records.',
+    notHereBefore: 'Changed ',
+    notHereAfter: " and it didn't show up here?",
+    orphans: 'Recordings of removed cameras',
+    orphansExplain:
+      "They don't count toward anyone's quota, don't open on the Recordings screen, and retention doesn't reach them, not even with the disk full - they only leave the disk from here.",
+    orphanSpan: (from, to, days) => `${from} to ${to} · ${days}`,
+    noIndex: 'no index',
+    noDetectorBefore: 'The object detector is not configured in ',
+    noDetectorAfter: (unused) => `. Without it there is no object detection, and ${unused}.`,
+    detectorDocs: '#turning-on-the-object-detector',
+    howToEnableDetector: 'how to turn on the object detector',
+    noDetectionBefore: 'This camera has no detection. Turn on ',
+    noDetectionAfter: (toUse) => ` on the Detection tab to ${toUse}.`,
+    goToDetection: 'go to the Detection tab',
+    registerTitle: (id) => `Register ${id}`,
+    editTitle: (id) => `Edit ${id}`,
+    name: 'Name',
+    recordThis: 'Record this camera',
+    audio: 'Audio',
+    audioNone: 'none - zero cost',
+    audioFlac: 'FLAC - ~0.6% CPU, +260 kbps of disk',
+    audioAac: 'AAC - ~10% CPU, +64 kbps (needs an ffmpeg source in go2rtc)',
+    probing: 'Checking whether this camera delivers audio...',
+    probeFailed: (error) =>
+      `Couldn't check this camera's audio (${error}). The options are unlocked; Diagnostics warns if the audio doesn't arrive.`,
+    noAudioBefore: "This camera doesn't deliver an audio track. Remove the ",
+    noAudioAfter: ' from the source in go2rtc.yaml to enable it.',
+    audioCodecs: (codecs) => `This camera delivers ${codecs}.`,
+    quota: 'Disk quota (MB)',
+    quotaEstimate: (days) => `≈ ${days} at the measured average usage`,
+    quotaNoEstimate: 'the estimate shows up after the first bitrate measurement',
+    segment: 'Segment duration (s)',
+    segmentHint: 'the actual cut waits for the next keyframe',
+    markMotion: 'Mark motion on the timeline',
+    sensitivity: 'Sensitivity',
+    perHour: (n) => `≈ ${n} marks per hour on this camera`,
+    method: 'Method',
+    methodStatistical: 'statistical (recommended)',
+    methodPeriodic: 'periodic',
+    periodicHint:
+      'fires at a fixed interval, ignoring the image - predictable cost, but catches less',
+    statisticalHint: "fires when the image departs from the camera's own normal",
+    useAreas: 'use the areas',
+    areasNothing: 'the areas have nothing to filter',
+    areasKept: (n) =>
+      n === 1 ? "This camera's area is kept." : `This camera's ${n} areas are kept.`,
+    explainAreas:
+      'Named parts of the image, like "Gate". In Detections, anyone can filter by them. If the camera is moved, redraw them.',
+    newArea: 'new area',
+    maxAreas: (n) => `Up to ${n} areas per camera.`,
+    useAlert: 'use the alert',
+    alertNothing: 'the alert has nothing to report',
+    alertKept: "This camera's alert is kept, and applies again with detection.",
+    back: 'back',
+    next: 'next',
+    saving: 'saving…',
+    save: 'save',
+    editArea: 'Edit area',
+    newAreaTitle: 'New area',
+    createArea: 'create area',
+    deleteAreaTitle: (name) => `Delete the area ${name}?`,
+    deleteAndDisable: 'delete and turn off the alert',
+    lastAreaBefore: "It is the only area of this camera's alert. Deleting it ",
+    lastAreaStrong: 'turns off the alert',
+    lastAreaAfter:
+      ', which does not switch to the whole image. The families are kept, to turn it back on.',
+    areaInAlert:
+      "This camera's alert uses this area, and it leaves the alert too. The other areas of the alert stay.",
+    areaLeaves:
+      'It leaves the camera when you save. Until then, canceling the form brings it back.',
+    removeTitle: (name) => `Remove ${name}?`,
+    removeAndDelete: (size) => `remove and delete ${size}`,
+    removeLeaves: 'The camera leaves dwnvr and stops recording now.',
+    alsoDelete: (size) => `also delete the recordings (${size})`,
+    keepFilesBefore: 'Unchecked, the files stay on disk and show up here under ',
+    keepFilesAfter: ', where you can delete them later.',
+    restartTitle: 'Restart go2rtc?',
+    restart: 'restart',
+    rereadsBefore: 'It reads ',
+    rereadsAfter: ' again.',
+    restartPause: (n) =>
+      n === 1
+        ? 'Meanwhile, the camera stops recording for a few seconds and comes back on its own.'
+        : `Meanwhile, the ${n} cameras stop recording for a few seconds and come back on their own.`,
+    willStop: ' left the file: after the restart it stops recording.',
+    deleteRecordingsTitle: (name) => `Delete the recordings of ${name}?`,
+    deleteSize: (size) => `delete ${size}`,
+    orphanGoneBefore: 'Everything left of ',
+    orphanGoneAfter: " leaves the disk, and it can't be undone.",
+    recordingsGone:
+      "Everything this camera recorded leaves the disk, and it can't be undone. The camera stays registered and records again right away - recording stops for a few seconds.",
   },
 };
 

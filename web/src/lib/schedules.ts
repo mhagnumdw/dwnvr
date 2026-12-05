@@ -9,6 +9,7 @@
 // schedules, one until 23:59 and another from 00:00 the next day.
 import type { AlertSchedule } from './api.ts';
 import { hourOfMinute } from './format.ts';
+import { language, t } from './i18n/language.ts';
 
 export const DAY = 1440;
 
@@ -62,21 +63,26 @@ export function toServer(hs: Schedule[]): AlertSchedule[] {
   }));
 }
 
-export const DAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-export const LONG_DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+// The day names, Sunday first, short ("seg") and long ("Segunda"). Functions:
+// this module loads before the catalog does.
+export const weekdays = () => t.schedules.weekdays;
+export const longWeekdays = () => t.schedules.longWeekdays;
 
 // "seg" and "Segunda", by day number.
-export const dayName = (d: number, long = false) => (long ? LONG_DAYS : DAYS)[d] ?? '';
+export const dayName = (d: number, long = false) => (long ? longWeekdays() : weekdays())[d] ?? '';
 
+// "seg, qua e sex": the language's own list, filled on first use.
+let andList: Intl.ListFormat | undefined;
 function joinWithAnd(parts: string[]) {
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? '');
+  andList ??= new Intl.ListFormat(language, { type: 'conjunction' });
+  return andList.format(parts);
 }
 
 // "seg a sex", "dom e sáb", "seg, qua e sex", "todo dia".
 export function daysSummary(days: number[]) {
   const ds = [...new Set(days)].sort((a, b) => a - b);
-  if (!ds.length) return 'nenhum dia';
-  if (ds.length === 7) return 'todo dia';
+  if (!ds.length) return t.schedules.noDay;
+  if (ds.length === 7) return t.schedules.everyDay;
   const seqs: [number, number][] = [];
   for (const d of ds) {
     const s = seqs.at(-1);
@@ -85,7 +91,7 @@ export function daysSummary(days: number[]) {
   }
   const parts = seqs.flatMap(([a, b]) =>
     b - a >= 2
-      ? [`${dayName(a)} a ${dayName(b)}`]
+      ? [t.schedules.span(dayName(a), dayName(b))]
       : b > a
         ? [dayName(a), dayName(b)]
         : [dayName(a)],
@@ -94,6 +100,6 @@ export function daysSummary(days: number[]) {
 }
 
 export function hoursSummary(from: number, to: number) {
-  if (from === 0 && to === DAY - 1) return 'dia inteiro';
-  return `${hourOfMinute(from)} às ${hourOfMinute(to)}`;
+  if (from === 0 && to === DAY - 1) return t.schedules.wholeDay;
+  return t.schedules.hourSpan(hourOfMinute(from), hourOfMinute(to));
 }
