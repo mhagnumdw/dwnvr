@@ -10,6 +10,8 @@
 const ptBR = {
   common: {
     loading: 'carregando…',
+    confirm: 'confirmar',
+    cancel: 'cancelar',
     reload: 'Recarregar',
     camerasLoadFailed: (error: string) => `Não deu para carregar as câmeras: ${error}`,
     previousCamera: 'câmera anterior',
@@ -352,6 +354,311 @@ const ptBR = {
     today: (time: string) => `hoje ${time}`,
     yesterday: (time: string) => `ontem ${time}`,
     days: (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`,
+  },
+
+  // The help texts shared between screens: the Diagnostics column and the chip
+  // on the Cameras screen show the SAME quantity, and one text keeps the two
+  // from diverging. The retained/fit pair is what makes the quota
+  // understandable: one is the past that exists, the other is what it still has
+  // room for. Alone, each one misleads.
+  help: {
+    retained:
+      'Tempo desde a gravação mais antiga em disco, incluídos os períodos sem gravar. Quando eles passam de 1h, aparece também o gravado: o vídeo que existe de fato.',
+    fit: 'Quanto tempo de gravação cabe na cota, pelo consumo médio do que a câmera já gravou. É estimativa: encolhe se ela passar a gastar mais por dia. Com a cota cheia, encosta no retido.',
+    sensitivity:
+      'Quantas vezes por hora, nesta câmera, o dwnvr para para olhar a imagem. Subir o nível pega mais movimento e custa mais CPU.',
+    // The motion sensitivity levels, 1 to 5 (lib/help.ts).
+    levels: ['muito baixa', 'baixa', 'média', 'alta', 'muito alta'],
+  },
+
+  // The rules of an area (lib/area.ts): when an object counts as inside.
+  areaRules: {
+    foot: 'pisa',
+    footHint:
+      'conta o pé: o meio da borda de baixo da caixa tem de estar dentro. Desenhe a área no chão.',
+    touch: 'encosta',
+    touchHint: 'basta a caixa tocar a área. Pega também quem só passa na frente dela.',
+    label: (name: string, rule: string) => `${name}, regra ${rule}`,
+  },
+
+  areaEditor: {
+    title: 'Área',
+    apply: 'aplicar',
+    nameRequired: 'Dê um nome à área.',
+    nameTaken: 'Já existe uma área com esse nome.',
+    points: (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`,
+    tapAtLeast: (n: number) => `Toque pelo menos ${n} pontos.`,
+    tapFirst: 'Toque no ponto verde para fechar.',
+    fetchingFrame: 'buscando um quadro da câmera…',
+    canvas: 'toque para pôr os pontos da área',
+    fetching: 'buscando…',
+    refreshFrame: 'atualizar o quadro',
+    name: 'Nome',
+    namePlaceholder: 'Portão, Garagem…',
+    rules: 'quando o objeto conta como dentro',
+    undo: 'desfazer',
+    clear: 'limpar',
+    delete: 'apagar área',
+    back: 'voltar',
+    saving: 'salvando…',
+    saveArea: 'salvar área',
+    full: (n: number) => `a câmera já tem ${n} áreas`,
+    saveOnCameraHint: 'grava a área no cadastro da câmera, com um nome',
+    saveOnCamera: 'salvar na câmera',
+    help: 'Toque para pôr um ponto; toque no primeiro para fechar. Arraste um ponto para ajustar.',
+  },
+
+  // The day names and the summaries of the alert schedules (lib/schedules.ts).
+  schedules: {
+    // Sunday first.
+    weekdays: ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'],
+    longWeekdays: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
+    noDay: 'nenhum dia',
+    everyDay: 'todo dia',
+    wholeDay: 'dia inteiro',
+    // A run of days or of hours: "seg a sex", "08h a 10h".
+    span: (from: string, to: string) => `${from} a ${to}`,
+    hourSpan: (from: string, to: string) => `${from} às ${to}`,
+  },
+
+  // The Alert tab of the camera form.
+  alertTab: {
+    enable: 'Avisar quando detectar',
+    families: 'famílias que avisam',
+    where: 'onde',
+    anywhere: 'em qualquer lugar da imagem',
+    inAreas: 'só nas áreas marcadas',
+    drawAreasFirst: 'Desenhe as áreas na aba Áreas para escolher onde o alerta vale.',
+    areas: 'áreas do alerta',
+    destination: 'Para onde vai',
+    addresses: (n: number) => `${n} ${n === 1 ? 'endereço' : 'endereços'}`,
+    failing: (addresses: string, since: string, error: string) =>
+      `Por e-mail, para ${addresses}, mas falhando ${since}: ${error}.`,
+    alsoMarked: 'E fica marcado na detecção (filtro "só alertas").',
+    byEmailTo: (addresses: string) => `Por e-mail, para ${addresses}:`,
+    onlyMarked: 'Só fica marcado na detecção (filtro "só alertas").',
+    // Why the alert doesn't go by e-mail: the smtp section is broken (its
+    // error, from the server) or missing, and maybe the list too.
+    emailOff: (smtpError: string, noList: boolean) =>
+      `O e-mail do dwnvr está desligado: ${
+        smtpError
+          ? `${smtpError}. Com a seção smtp consertada`
+          : 'falta a seção smtp no dwnvr.yaml. Com ela'
+      }${
+        noList
+          ? ' e a lista alerts.email.to, o alerta sai por e-mail.'
+          : ', o alerta sai por e-mail para a lista alerts.email.to.'
+      }`,
+    noList:
+      'Para receber por e-mail, ponha os endereços em alerts.email.to no dwnvr.yaml e reinicie o dwnvr.',
+    limit:
+      'Ficar sem aviso não quer dizer que não veio ninguém: o alerta só sai do que a detecção marcar, e ela não pega toda chegada.',
+  },
+
+  alertSchedules: {
+    section: 'os horários do alerta',
+    title: 'Horários',
+    limit: 'Limitar o alerta a alguns horários',
+    anyTime: 'O alerta vale a qualquer hora.',
+    timezone: (zone: string) => `No fuso do servidor${zone ? `: ${zone}` : ''}.`,
+    list: 'Os horários',
+    schedule: 'horário',
+    days: 'os dias',
+    from: 'De',
+    to: 'Até',
+    remove: 'remover este horário',
+    empty: 'Nenhum horário ainda: marque na grade, ou digite um novo.',
+    add: 'novo horário',
+    everyNightHint: 'dois horários: todo dia das 22:00 às 23:59 e das 00:00 às 05:59',
+    everyNight: '+ toda noite',
+    weekendHint: 'sábado e domingo, o dia inteiro',
+    weekend: '+ fim de semana',
+    toBeforeFrom:
+      'O "Até" precisa ser depois do "De". Para passar da meia-noite, use dois horários: um até 23:59 e outro a partir de 00:00, no dia seguinte.',
+    chooseDaysAndTime: 'Escolha os dias e o horário.',
+    chooseDay: 'Escolha ao menos um dia.',
+    missingTime: 'Falta o horário.',
+  },
+
+  // The week grid of the alert schedules.
+  scheduleGrid: {
+    hour: (hh: string) => `${hh}h`,
+    free: 'livre',
+    marked: 'marcada',
+    clip: (from: string, to: string) => `das ${from} às ${to}`,
+    markedClips: (clips: string[]) => `marcada ${clips.join(' e ')}`,
+    touchHelp:
+      'Toque numa hora para marcar ou desmarcar. O dia e a hora nas bordas marcam a coluna ou a linha inteira.',
+    mouseHelp:
+      'Clique numa hora para marcar ou desmarcar, ou arraste para um bloco. O dia e a hora nas bordas marcam a linha ou a coluna inteira.',
+    marking: 'marcando',
+    unmarking: 'desmarcando',
+    redone: 'A lista foi refeita pela grade',
+    redoneHow: 'cada dia com as horas dele',
+    grid: 'as horas da semana',
+    hourAllDays: (hour: string) => `${hour} de todos os dias`,
+    wholeDay: (day: string) => `${day}: o dia inteiro`,
+  },
+
+  // The Cameras screen and its form. A text split around a `<code>` or a bold
+  // word comes in a `…Before` and an `…After`.
+  cameras: {
+    tabs: {
+      recording: 'Gravação',
+      detection: 'Detecção',
+      areas: 'Áreas',
+      alert: 'Alerta',
+    },
+    areasCount: (n: number) => `Áreas (${n})`,
+    onlyIn: (names: string) => `só em ${names}`,
+    anyTime: 'a qualquer hora',
+    frameStoreFailed: 'não deu para guardar o quadro',
+    noRecordingYet:
+      'Esta câmera ainda não gravou nada. Salve, e depois do primeiro minuto de gravação volte aqui, em editar, na aba Áreas, para desenhar sobre a imagem dela.',
+    noRecordingToDraw: 'esta câmera ainda não tem gravação para desenhar em cima',
+    frameOf: (day: string, time: string) => `quadro de ${day}, ${time}`,
+    needFamily: 'Marque ao menos uma família para o alerta.',
+    needArea: 'Marque ao menos uma área para o alerta, ou escolha em qualquer lugar da imagem.',
+    badSchedule:
+      'Há um horário sem dia, sem hora ou com o "Até" que não fica depois do "De": corrija ou remova.',
+    needSchedule: 'Marque ao menos um horário, ou desmarque "Limitar o alerta a alguns horários".',
+    tooManySchedules: (n: number) => `São até ${n} horários por câmera: junte ou remova alguns.`,
+    saveTimeout: (seconds: number) =>
+      `O servidor não respondeu em ${seconds} s. Confira a lista antes de tentar de novo: o salvar pode ter chegado.`,
+    go2rtcUnreachable: (error: string) => `Não foi possível falar com o go2rtc: ${error}`,
+    stillRecording:
+      'As câmeras já cadastradas continuam gravando, mas não dá para descobrir novas.',
+    edit: 'editar',
+    deleteRecordings: 'apagar gravações',
+    remove: 'remover',
+    delete: 'apagar',
+    disabled: 'desabilitada',
+    audioChip: (audio: string) => `áudio: ${audio}`,
+    motionChip: (level: string | number) => `movimento: ${level}`,
+    usage: (used: string, quota: string) => `${used} de ${quota}`,
+    since: (day: string) => `Desde ${day}`,
+    retained: (time: string) => `retido: ${time}`,
+    recorded: (time: string) => `gravado ${time}`,
+    fits: (days: string) => `cabem ≈ ${days}`,
+    storageHint: 'pasta das gravações desta câmera',
+    storage: (dir: string) => `storage: ${dir}`,
+    alertOff: 'desligado',
+    available: 'Disponíveis no go2rtc',
+    refresh: 'atualizar',
+    refreshHint: 'perguntar de novo ao go2rtc quais streams ele serve',
+    fileChangedBefore: 'O ',
+    fileChangedAfter:
+      ' mudou depois que o go2rtc subiu. Ele só lê o arquivo quando sobe, então estas mudanças ainda não valem:',
+    fileAdded: 'nova - aparece para cadastrar depois do reinício',
+    fileUpdated: 'configuração mudou',
+    fileLeftRegistered: 'saiu do arquivo - para de gravar depois do reinício',
+    fileLeftNew: 'saiu do arquivo - some desta lista depois do reinício',
+    restarting: 'reiniciando…',
+    restartGo2rtc: 'reiniciar go2rtc',
+    restartTheGo2rtc: 'reiniciar o go2rtc',
+    clickToAdd: 'Clique para adicionar',
+    audioStream: 'áudio',
+    noStreamsNoDwnvr: 'Não dá para listar os streams sem resposta do dwnvr.',
+    noStreamsNoGo2rtc: 'Não dá para listar os streams enquanto o go2rtc não responder.',
+    noNewStreams: 'Nenhum stream novo - o dwnvr já grava todos os que o go2rtc serve.',
+    explainBefore:
+      'Câmera não se cadastra aqui do zero: o dwnvr grava o que o go2rtc entrega e não guarda endereço nem senha de câmera. Declare o stream no ',
+    explainAfter:
+      ' e reinicie o go2rtc, que só lê o arquivo quando sobe. Aí ele aparece nesta lista - um clique escolhe cota, áudio e retenção, e a gravação começa. Vale também para mudar uma câmera que já grava.',
+    notHereBefore: 'Mudou o ',
+    notHereAfter: ' e não apareceu aqui?',
+    orphans: 'Gravações de câmeras removidas',
+    orphansExplain:
+      'Não contam na cota de ninguém, não abrem na tela de Gravações e a retenção não as alcança, nem com o disco cheio - só saem do disco por aqui.',
+    orphanSpan: (from: string, to: string, days: string) => `${from} a ${to} · ${days}`,
+    noIndex: 'sem índice',
+    noDetectorBefore: 'O detector de objetos não está configurado no ',
+    noDetectorAfter: (unused: string) => `. Sem ele não há detecção de objetos, e ${unused}.`,
+    // The README section, in this language, appended to the repository URL.
+    detectorDocs: '/blob/main/README.pt-BR.md#ligar-o-detector-de-objetos',
+    howToEnableDetector: 'como ligar o detector de objetos',
+    noDetectionBefore: 'Esta câmera está sem detecção. Ligue ',
+    noDetectionAfter: (toUse: string) => ` na aba Detecção para ${toUse}.`,
+    goToDetection: 'ir para a aba Detecção',
+    registerTitle: (id: string) => `Cadastrar ${id}`,
+    editTitle: (id: string) => `Editar ${id}`,
+    name: 'Nome',
+    recordThis: 'Gravar esta câmera',
+    audio: 'Áudio',
+    audioNone: 'nenhum - custo zero',
+    audioFlac: 'FLAC - ~0,6% de CPU, +260 kbps de disco',
+    audioAac: 'AAC - ~10% de CPU, +64 kbps (exige fonte ffmpeg no go2rtc)',
+    probing: 'Verificando se esta câmera entrega áudio...',
+    probeFailed: (error: string) =>
+      `Não deu para verificar o áudio desta câmera (${error}). As opções estão liberadas; o Diagnóstico avisa se o áudio não chegar.`,
+    noAudioBefore: 'Esta câmera não entrega trilha de áudio. Remova o ',
+    noAudioAfter: ' da fonte no go2rtc.yaml para habilitá-la.',
+    audioCodecs: (codecs: string) => `Esta câmera entrega ${codecs}.`,
+    quota: 'Cota em disco (MB)',
+    quotaEstimate: (days: string) => `≈ ${days} no consumo médio medido`,
+    quotaNoEstimate: 'a estimativa aparece após a primeira medição de taxa',
+    segment: 'Duração do segmento (s)',
+    segmentHint: 'o corte real espera o próximo keyframe',
+    markMotion: 'Marcar movimento na timeline',
+    sensitivity: 'Sensibilidade',
+    perHour: (n: number | string) => `≈ ${n} marcas por hora nesta câmera`,
+    method: 'Mecanismo',
+    methodStatistical: 'estatístico (recomendado)',
+    methodPeriodic: 'periódico',
+    periodicHint:
+      'dispara em intervalo fixo, ignorando a imagem - custo previsível, mas pega menos',
+    statisticalHint: 'dispara quando a imagem destoa do normal da própria câmera',
+    useAreas: 'usar as áreas',
+    areasNothing: 'as áreas não têm o que filtrar',
+    areasKept: (n: number) =>
+      n === 1
+        ? 'A área desta câmera fica guardada.'
+        : `As ${n} áreas desta câmera ficam guardadas.`,
+    explainAreas:
+      'Pedaços da imagem com nome, como "Portão". Em Detecções, qualquer pessoa filtra por eles. Se a câmera for movida, redesenhe.',
+    newArea: 'nova área',
+    maxAreas: (n: number) => `Até ${n} áreas por câmera.`,
+    useAlert: 'usar o alerta',
+    alertNothing: 'o alerta não tem o que avisar',
+    alertKept: 'O alerta desta câmera fica guardado, e volta a valer com a detecção.',
+    back: 'voltar',
+    next: 'próximo',
+    saving: 'salvando…',
+    save: 'salvar',
+    editArea: 'Editar área',
+    newAreaTitle: 'Nova área',
+    createArea: 'criar área',
+    deleteAreaTitle: (name: string) => `Apagar a área ${name}?`,
+    deleteAndDisable: 'apagar e desligar o alerta',
+    lastAreaBefore: 'Ela é a única área do alerta desta câmera. Apagá-la ',
+    lastAreaStrong: 'desliga o alerta',
+    lastAreaAfter:
+      ', que não passa a valer na imagem inteira. As famílias ficam guardadas, para religar.',
+    areaInAlert:
+      'O alerta desta câmera usa esta área, e ela sai dele também. As outras áreas do alerta continuam.',
+    areaLeaves:
+      'Ela sai da câmera quando você salvar. Até lá, cancelar o formulário a traz de volta.',
+    removeTitle: (name: string) => `Remover ${name}?`,
+    removeAndDelete: (size: string) => `remover e apagar ${size}`,
+    removeLeaves: 'A câmera sai do dwnvr e para de gravar agora.',
+    alsoDelete: (size: string) => `apagar também as gravações (${size})`,
+    keepFilesBefore: 'Sem marcar, os arquivos ficam em disco e passam a aparecer aqui em ',
+    keepFilesAfter: ', de onde dá para apagá-los depois.',
+    restartTitle: 'Reiniciar o go2rtc?',
+    restart: 'reiniciar',
+    rereadsBefore: 'Ele volta a ler o ',
+    rereadsAfter: '.',
+    restartPause: (n: number) =>
+      n === 1
+        ? 'Enquanto isso, a câmera para de gravar por alguns segundos e volta sozinha.'
+        : `Enquanto isso, as ${n} câmeras param de gravar por alguns segundos e voltam sozinhas.`,
+    willStop: ' saiu do arquivo: depois do reinício ela para de gravar.',
+    deleteRecordingsTitle: (name: string) => `Apagar as gravações de ${name}?`,
+    deleteSize: (size: string) => `apagar ${size}`,
+    orphanGoneBefore: 'Tudo o que sobrou de ',
+    orphanGoneAfter: ' sai do disco, e não há como desfazer.',
+    recordingsGone:
+      'Tudo o que essa câmera gravou sai do disco, e não há como desfazer. A câmera continua cadastrada e volta a gravar em seguida - a gravação fica interrompida por alguns segundos.',
   },
 };
 

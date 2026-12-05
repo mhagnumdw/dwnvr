@@ -15,6 +15,7 @@
   config.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import type { Box } from '../lib/api.ts';
@@ -64,8 +65,8 @@
     namesInUse = [],
     otherAreas = [],
     frame = null,
-    title = 'Área',
-    applyLabel = 'aplicar',
+    title = t.areaEditor.title,
+    applyLabel = t.areaEditor.apply,
     onapply,
     save = null,
     ondelete = null,
@@ -117,9 +118,8 @@
   const nameError = $derived.by(() => {
     if (!withName) return '';
     const n = currentName.trim().toLowerCase();
-    if (!n) return 'Dê um nome à área.';
-    if (namesInUse.some((u) => u.trim().toLowerCase() === n))
-      return 'Já existe uma área com esse nome.';
+    if (!n) return t.areaEditor.nameRequired;
+    if (namesInUse.some((u) => u.trim().toLowerCase() === n)) return t.areaEditor.nameTaken;
     return '';
   });
   const validate = $derived(drawn && !nameError);
@@ -234,10 +234,10 @@
 
   const statusText = $derived(
     drawn
-      ? saveError || nameError || `${points.length} pontos`
+      ? saveError || nameError || t.areaEditor.points(points.length)
       : points.length < MIN_POINTS
-        ? `Toque pelo menos ${MIN_POINTS} pontos.`
-        : 'Toque no ponto verde para fechar.',
+        ? t.areaEditor.tapAtLeast(MIN_POINTS)
+        : t.areaEditor.tapFirst,
   );
 
   // Where the name of a gray area goes: the mean of the vertices, which falls
@@ -266,7 +266,7 @@
 <div class="editor {mode}" role="dialog" aria-modal="true" aria-label={title}>
   <div class="window">
     <div class="top">
-      <button class="ghost" onclick={onclose} aria-label="cancelar">
+      <button class="ghost" onclick={onclose} aria-label={t.common.cancel}>
         <Icon name="close" size={16} />
       </button>
       <b>{title}</b>
@@ -298,7 +298,7 @@
           ></video>
         {/if}
         {#if !background}<span class="notice muted small"
-            >{error || 'buscando um quadro da câmera…'}</span
+            >{error || t.areaEditor.fetchingFrame}</span
           >{/if}
         <svg
           bind:this={svg}
@@ -308,7 +308,7 @@
           onpointerup={release}
           onpointercancel={release}
           role="application"
-          aria-label="toque para pôr os pontos da área"
+          aria-label={t.areaEditor.canvas}
         >
           {#each otherAreas as o, i (i)}
             {@const [cx, cy] = center(o.points)}
@@ -370,7 +370,7 @@
       <!-- In landscape the top disappears and the title moves here: cancel
            comes along, or the editor has no way out on a phone. -->
       <div class="title">
-        <button class="ghost" onclick={onclose} aria-label="cancelar">
+        <button class="ghost" onclick={onclose} aria-label={t.common.cancel}>
           <Icon name="close" size={16} />
         </button>
         <b>{title}</b>
@@ -380,26 +380,26 @@
         <div class="frame small">
           <span class="muted">{frame.caption}</span>
           <button class="ghost" onclick={frame.onrefresh} disabled={frame.refreshing}>
-            {frame.refreshing ? 'buscando…' : 'atualizar o quadro'}
+            {frame.refreshing ? t.areaEditor.fetching : t.areaEditor.refreshFrame}
           </button>
         </div>
       {/if}
       {#if withName}
         <label class="name">
-          Nome
+          {t.areaEditor.name}
           <input
             bind:this={nameField}
             bind:value={currentName}
             oninput={() => (saveError = '')}
             maxlength="40"
-            placeholder="Portão, Garagem…"
+            placeholder={t.areaEditor.namePlaceholder}
             onkeydown={(e) => {
               if (e.key === 'Enter') apply();
             }}
           />
         </label>
       {/if}
-      <div class="rules" role="radiogroup" aria-label="quando o objeto conta como dentro">
+      <div class="rules" role="radiogroup" aria-label={t.areaEditor.rules}>
         {#each Object.entries(RULES) as [id, r] (id)}
           <button
             role="radio"
@@ -421,16 +421,19 @@
         {statusText}
       </p>
       <div class="actions">
-        <button class="ghost" onclick={undo} disabled={!undoStack.length}>desfazer</button>
-        <button class="ghost" onclick={clear} disabled={!points.length}>limpar</button>
+        <button class="ghost" onclick={undo} disabled={!undoStack.length}
+          >{t.areaEditor.undo}</button
+        >
+        <button class="ghost" onclick={clear} disabled={!points.length}>{t.areaEditor.clear}</button
+        >
         {#if ondelete}
-          <button class="ghost danger" onclick={ondelete}>apagar área</button>
+          <button class="ghost danger" onclick={ondelete}>{t.areaEditor.delete}</button>
         {/if}
         <span class="spacer"></span>
         {#if askingName}
-          <button class="ghost" onclick={nameBack} disabled={saving}>voltar</button>
+          <button class="ghost" onclick={nameBack} disabled={saving}>{t.areaEditor.back}</button>
           <button class="primary" onclick={apply} disabled={!validate || saving}>
-            {saving ? 'salvando…' : 'salvar área'}
+            {saving ? t.areaEditor.saving : t.areaEditor.saveArea}
           </button>
         {:else}
           {#if save}
@@ -438,16 +441,15 @@
               class="ghost"
               onclick={askName}
               disabled={!drawn || save.full}
-              title={save.full
-                ? `a câmera já tem ${MAX_AREAS} áreas`
-                : 'grava a área no cadastro da câmera, com um nome'}>salvar na câmera</button
+              title={save.full ? t.areaEditor.full(MAX_AREAS) : t.areaEditor.saveOnCameraHint}
+              >{t.areaEditor.saveOnCamera}</button
             >
           {/if}
           <button class="primary" onclick={apply} disabled={!validate}>{applyLabel}</button>
         {/if}
       </div>
       <p class="hint">
-        Toque para pôr um ponto; toque no primeiro para fechar. Arraste um ponto para ajustar.
+        {t.areaEditor.help}
       </p>
     </div>
   </div>

@@ -8,13 +8,14 @@
   unchecked.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { tick } from 'svelte';
   import TimeField from './TimeField.svelte';
   import ScheduleGrid from './ScheduleGrid.svelte';
   import Icon from './Icon.svelte';
   import {
-    DAYS,
-    LONG_DAYS,
+    weekdays,
+    longWeekdays,
     coverage,
     schedulesOf,
     paintHours,
@@ -113,7 +114,7 @@
     if (h.from !== null && h.to !== null && h.to <= h.from)
       return {
         bad: focused !== h.key || markIncomplete,
-        text: 'O "Até" precisa ser depois do "De". Para passar da meia-noite, use dois horários: um até 23:59 e outro a partir de 00:00, no dia seguinte.',
+        text: t.alertSchedules.toBeforeFrom,
       };
     const noDay = !h.days.length;
     const noHour = h.from === null || h.to === null;
@@ -121,16 +122,16 @@
       bad: markIncomplete,
       text:
         noDay && noHour
-          ? 'Escolha os dias e o horário.'
+          ? t.alertSchedules.chooseDaysAndTime
           : noDay
-            ? 'Escolha ao menos um dia.'
-            : 'Falta o horário.',
+            ? t.alertSchedules.chooseDay
+            : t.alertSchedules.missingTime,
     };
   }
 </script>
 
-<section class="schedules" aria-label="os horários do alerta">
-  <div class="title"><Icon name="clock" size={16} stroke={2.2} />Horários</div>
+<section class="schedules" aria-label={t.alertSchedules.section}>
+  <div class="title"><Icon name="clock" size={16} stroke={2.2} />{t.alertSchedules.title}</div>
   <label class="check">
     <input
       type="checkbox"
@@ -140,18 +141,19 @@
         onchange();
       }}
     />
-    Limitar o alerta a alguns horários
+    {t.alertSchedules.limit}
   </label>
 
   {#if !limits}
-    <small class="muted">O alerta vale a qualquer hora.</small>
+    <small class="muted">{t.alertSchedules.anyTime}</small>
   {:else}
-    <small class="muted timezone">No fuso do servidor{timezone ? `: ${timezone}` : ''}.</small>
+    <small class="muted timezone">{t.alertSchedules.timezone(timezone)}</small>
 
     <ScheduleGrid coverage={listCoverage} {highlight} onpaint={paint} />
 
     <div class="title smaller">
-      Os horários{#if schedules.length}<span class="muted">({schedules.length})</span>{/if}
+      {t.alertSchedules.list}{#if schedules.length}<span class="muted">({schedules.length})</span
+        >{/if}
     </div>
     <div class="list" class:redone bind:this={list}>
       {#each schedules as h (h.key)}
@@ -160,18 +162,18 @@
           class="schedule"
           class:incomplete={n.bad}
           role="group"
-          aria-label="horário"
+          aria-label={t.alertSchedules.schedule}
           onpointerenter={() => (sobOMouse = h.key)}
           onpointerleave={() => (sobOMouse = null)}
           onfocusin={() => (focused = h.key)}
           onfocusout={() => (focused = null)}
         >
-          <div class="days" role="group" aria-label="os dias">
-            {#each DAYS as name, d (d)}
+          <div class="days" role="group" aria-label={t.alertSchedules.days}>
+            {#each weekdays() as name, d (d)}
               <button
                 type="button"
                 class="day"
-                title={LONG_DAYS[d]}
+                title={longWeekdays()[d]}
                 aria-pressed={h.days.includes(d)}
                 onclick={() => toggleDay(h, d)}>{name}</button
               >
@@ -179,20 +181,20 @@
           </div>
           <div class="hours">
             <TimeField
-              label="De"
+              label={t.alertSchedules.from}
               value={h.from}
               onchange={(m: number | null) => swap(h.key, { from: m })}
             />
             <TimeField
-              label="Até"
+              label={t.alertSchedules.to}
               value={h.to}
               onchange={(m: number | null) => swap(h.key, { to: m })}
             />
             <button
               type="button"
               class="ghost remove"
-              title="remover este horário"
-              aria-label="remover este horário"
+              title={t.alertSchedules.remove}
+              aria-label={t.alertSchedules.remove}
               onclick={() => remove(h.key)}
             >
               <Icon name="close" size={18} stroke={2.4} />
@@ -201,7 +203,7 @@
           <div class="note" class:bad={n.bad}>{n.text}</div>
         </div>
       {:else}
-        <p class="muted small empty">Nenhum horário ainda: marque na grade, ou digite um novo.</p>
+        <p class="muted small empty">{t.alertSchedules.empty}</p>
       {/each}
     </div>
 
@@ -212,26 +214,26 @@
         disabled={schedules.length >= MAX_SCHEDULES}
         onclick={() => void add(newSchedule())}
       >
-        <Icon name="plus" size={16} stroke={2.4} />novo horário
+        <Icon name="plus" size={16} stroke={2.4} />{t.alertSchedules.add}
       </button>
       <span class="space"></span>
       <button
         type="button"
         class="ghost shortcut"
-        title="dois horários: todo dia das 22:00 às 23:59 e das 00:00 às 05:59"
+        title={t.alertSchedules.everyNightHint}
         disabled={schedules.length + 2 > MAX_SCHEDULES}
         onclick={() =>
           void add(
             newSchedule([...WHOLE_DAY], 22 * 60, DAY - 1),
             newSchedule([...WHOLE_DAY], 0, 6 * 60 - 1),
-          )}>+ toda noite</button
+          )}>{t.alertSchedules.everyNight}</button
       >
       <button
         type="button"
         class="ghost shortcut"
-        title="sábado e domingo, o dia inteiro"
+        title={t.alertSchedules.weekendHint}
         disabled={schedules.length >= MAX_SCHEDULES}
-        onclick={() => void add(newSchedule([0, 6], 0, DAY - 1))}>+ fim de semana</button
+        onclick={() => void add(newSchedule([0, 6], 0, DAY - 1))}>{t.alertSchedules.weekend}</button
       >
     </div>
   {/if}

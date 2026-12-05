@@ -75,7 +75,7 @@ próxima, em andamento ou concluída, com a data.
 - [x] **Etapa 4 - paleta customizável**: fora da 1.0.0, por decisão do mantenedor em 28/11/2026; fica no [TODO](../TODO_custom-palette.md) ([paleta.md](paleta.md) tem o estudo)
 - [ ] **Etapa 5 - i18n, pt-BR e en-US**: em andamento desde 04/12/2026, decisões tomadas ([i18n.md](i18n.md))
   - [x] O mecanismo e os dois catálogos: PR #108, em 04/12/2026
-  - [ ] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções em 04/12/2026
+  - [ ] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, em 04/12/2026
   - [ ] As mensagens do servidor
   - [ ] Os e-mails
   - [ ] Datas, números e plural: o mecanismo no PR #108; segue tela a tela

@@ -10,6 +10,7 @@
   </ConfirmDialog>
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import type { Snippet } from 'svelte';
   import Modal from './Modal.svelte';
 
@@ -25,8 +26,8 @@
 
   let {
     title,
-    confirmLabel = 'confirmar',
-    cancelLabel = 'cancelar',
+    confirmLabel = t.common.confirm,
+    cancelLabel = t.common.cancel,
     danger = false,
     onconfirm,
     oncancel,
