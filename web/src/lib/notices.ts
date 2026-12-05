@@ -6,6 +6,7 @@
 
 import { alertNotifier, type HealthCamera, type AlertsDropped } from './api.ts';
 import { bytes, mbToBytes, duration, hhmmss, ddmm } from './format.ts';
+import { language } from './i18n/language.ts';
 import type { HealthState } from './state.svelte.ts';
 
 export type NoticeLevel = 'bad' | 'warn';
@@ -45,7 +46,8 @@ export function since(iso: string, now: number) {
   return `desde ${when(ms, now)} (${duration(now - ms)})`;
 }
 
-const perHour = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 });
+const perHour = (v: number) =>
+  v.toLocaleString(language, { maximumFractionDigits: v < 10 ? 1 : 0 });
 
 // The reconnection message states the total, since when it counts, the rate,
 // the recent count and the last one: "24 vezes" alone doesn't say whether that

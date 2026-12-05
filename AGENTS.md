@@ -56,7 +56,7 @@ reactive, responsive UI that works well on mobile and desktop (browser).
   term goes there first.
 - Three things stay in pt-BR: the chat with the maintainer; the text shown on
   screen and in emails, until i18n (Stage 5 of the
-  [1.0.0 plan](docs/TODO/v1.0.0/README.md)) moves it into catalogs; and
+  [1.0.0 plan](docs/TODO/v1.0.0/README.md)) moves it into catalogs (§UI); and
   `README.pt-BR.md`, the Portuguese twin of `README.md`.
 - Until the [conversion](docs/TODO/v1.0.0/conversao-en-us.md) is done, part of
   the repository is still in Portuguese. New code is written in en-US anyway,
@@ -138,6 +138,13 @@ reactive, responsive UI that works well on mobile and desktop (browser).
 
 ## UI
 
+- Screen text lives in the catalogs of `web/src/lib/i18n/`, read as
+  `t.<area>.<key>`: a new text goes into `pt-BR.ts` and `en-US.ts` together
+  (the type refuses one without the other), with the English in the
+  [glossary](docs/TODO/v1.0.0/glossario.md)'s terms. A number or a date goes
+  through `lib/format.ts` or an `Intl` with the `language` of
+  `lib/i18n/language.ts`, never a fixed `'pt-BR'`. Screens not yet moved
+  (Stage 5 of the 1.0.0 plan) still have their text inline.
 - A UI icon is `<Icon name="…" size={…} />`, and its drawing lives in
   `web/src/lib/uiIcons.ts`. A new icon goes there, in a 24×24 viewBox. No
   inline `<svg>` in a screen and no character (⋮ ✕ ▶) in place of an icon: the

@@ -1,18 +1,46 @@
 // Shared formatters. They live in one place so that the same quantity does not
 // show up written two ways on different screens.
+//
+// Numbers and dates follow the language of the screen (`lib/i18n`): decimal
+// comma and day before month in Portuguese, point and month first in English.
+// The clock is 24-hour in both: the timeline, the typed time and the alert
+// hours are all 24-hour, and a "5:15 PM" next to them would read as another
+// clock.
+
+import { language, t } from './i18n/language.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-// num writes a number in the local style: decimal comma and no trailing zero
-// ("20 GB", not "20,00 GB"). Instantiating Intl on every call is expensive and
-// these formatters show up on a screen that updates every 3 seconds, so it
-// caches.
+// num writes a number in the language's style, with no trailing zero ("20 GB",
+// not "20,00 GB"). Instantiating Intl on every call is expensive and these
+// formatters show up on a screen that updates every 3 seconds, so it caches.
+// The cache is filled on first use, never at import: the language is only
+// known after this module loads.
 const nfs = new Map<number, Intl.NumberFormat>();
 function num(v: number, decimals: number) {
   let f = nfs.get(decimals);
   if (!f)
-    nfs.set(decimals, (f = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: decimals })));
+    nfs.set(decimals, (f = new Intl.NumberFormat(language, { maximumFractionDigits: decimals })));
   return f.format(v);
+}
+
+// The two date shapes, day and month ("14/10", "10/14") and with the year
+// ("14/10/2026", "10/14/2026"). `timeZone` is for timezoneClock, which reads
+// an instant already shifted to another machine's clock.
+const dfs = new Map<string, Intl.DateTimeFormat>();
+function date(ms: number, withYear: boolean, timeZone?: string) {
+  const key = `${withYear}|${timeZone ?? ''}`;
+  let f = dfs.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(language, {
+      day: '2-digit',
+      month: '2-digit',
+      ...(withYear ? { year: 'numeric' } : {}),
+      ...(timeZone ? { timeZone } : {}),
+    });
+    dfs.set(key, f);
+  }
+  return f.format(ms);
 }
 
 // taxa writes the player's playback speed ("0,25×", "1×", "16×"). It lives here
@@ -38,12 +66,17 @@ export function hourOfMinute(m: number) {
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
 
-// ddmm is the short date of the intervals ("14/07 a 11/08"). The year is left
-// out because the intervals shown in the interface span days or weeks, and
-// repeating it at every end would only take up space.
+// ddmm is the short date of the intervals ("14/07 a 11/08"; "07/14 to 08/11"
+// in English). The year is left out because the intervals shown in the
+// interface span days or weeks, and repeating it at every end would only take
+// up space.
 export function ddmm(ms: number) {
-  const d = new Date(ms);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  return date(ms, false);
+}
+
+// fullDate is the day with the year, "14/10/2026".
+export function fullDate(ms: number) {
+  return date(ms, true);
 }
 
 // shortDay is the day for a message that gets stored: "14/10", and with the
@@ -51,14 +84,13 @@ export function ddmm(ms: number) {
 // already a lie.
 export function shortDay(ms: number, now = Date.now()) {
   const year = new Date(ms).getFullYear();
-  return year === new Date(now).getFullYear() ? ddmm(ms) : `${ddmm(ms)}/${year}`;
+  return date(ms, year !== new Date(now).getFullYear());
 }
 
 // dateTime is the full instant, "10/10/2026 14:32", for what may have happened
 // months ago.
 export function dateTime(ms: number) {
-  const d = new Date(ms);
-  return `${ddmm(ms)}/${d.getFullYear()} ${hhmm(ms)}`;
+  return `${fullDate(ms)} ${hhmm(ms)}`;
 }
 
 // todayYesterday is the recent instant read at a glance: "hoje 08:12", "ontem
@@ -67,8 +99,8 @@ export function todayYesterday(ms: number, now: number) {
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   const day = new Date(ms).toDateString();
-  if (day === new Date(now).toDateString()) return `hoje ${hhmm(ms)}`;
-  if (day === yesterday.toDateString()) return `ontem ${hhmm(ms)}`;
+  if (day === new Date(now).toDateString()) return t.format.today(hhmm(ms));
+  if (day === yesterday.toDateString()) return t.format.yesterday(hhmm(ms));
   return dateTime(ms);
 }
 
@@ -84,10 +116,10 @@ export function todayYesterday(ms: number, now: number) {
 // converted, it would become the time the reader already has on their own
 // wrist, which answers nothing.
 export function timezoneClock(epochMs: number, offsetSeconds: number) {
-  const d = new Date(epochMs + offsetSeconds * 1000);
-  const data = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  const shifted = epochMs + offsetSeconds * 1000;
+  const d = new Date(shifted);
   const hour = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-  return `${data} ${hour}`;
+  return `${date(shifted, true, 'UTC')} ${hour}`;
 }
 
 export function dayKey(date = new Date()) {
@@ -153,7 +185,7 @@ export function duration(ms: number | undefined) {
 
   const d = Math.floor(totalH / 24);
   const h = totalH % 24;
-  return `${d} ${d === 1 ? 'dia' : 'dias'}${h ? ` ${h}h` : ''}`;
+  return `${t.format.days(d)}${h ? ` ${h}h` : ''}`;
 }
 
 // MIN_GAP_MS is the shortfall from which "gravado" appears next to "retido".

@@ -16,6 +16,7 @@ import {
   type Server,
 } from './api.ts';
 import { bytes, duration, timezoneClock } from './format.ts';
+import { language } from './i18n/language.ts';
 import type { CardGroup, CardItem } from './browser.ts';
 
 // Above this most ARM SoCs start throttling the frequency to cool down, and the
@@ -35,7 +36,7 @@ const SLOW_WRITE_MS = 1000;
 const NEAR_CEILING = 0.9;
 
 function num(v: number, decimals = 0) {
-  return v.toLocaleString('pt-BR', {
+  return v.toLocaleString(language, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
@@ -319,6 +320,10 @@ export function collectedAt(c: Server['collectedAt']) {
 
 // logLine formats like docker logs would show, with the reader's local time.
 export function logLine(l: LogLine) {
-  const hour = new Date(l.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+  const hour = new Date(l.at).toLocaleString(language, {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    hourCycle: 'h23',
+  });
   return `${hour} ${l.level} ${l.text}`;
 }

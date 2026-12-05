@@ -2,6 +2,7 @@
   import { api, messageOf, TooManyAttempts } from '../lib/api.ts';
   import type { Person } from '../lib/api.ts';
   import { build, REPO_URL } from '../lib/state.svelte.ts';
+  import { t } from '../lib/i18n/language.ts';
   import GitHubMark from '../components/GitHubMark.svelte';
   import PasswordField from '../components/PasswordField.svelte';
 
@@ -42,7 +43,7 @@
     } catch (err) {
       if (err instanceof TooManyAttempts) {
         // The password stays: the server did not even check it, and when the
-        // countdown ends it is enough to tap "Entrar" again.
+        // countdown ends it is enough to tap "Sign in" again.
         now = Date.now();
         unlocksAt = now + err.seconds * 1000;
         return;
@@ -62,11 +63,11 @@
       <img class="mark" src="/favicon.svg" alt="" width="32" height="32" />
       dwnvr
     </h1>
-    <p class="muted small">Entre para ver as câmeras</p>
+    <p class="muted small">{t.login.prompt}</p>
 
     <input
       bind:value={username}
-      placeholder="usuário ou e-mail"
+      placeholder={t.login.username}
       autocomplete="username"
       autocapitalize="none"
       autocorrect="off"
@@ -75,19 +76,19 @@
     <PasswordField bind:value={password} />
 
     <button class="primary" type="submit" disabled={busy || wait > 0}>
-      {busy ? 'entrando…' : 'Entrar'}
+      {busy ? t.login.signingIn : t.login.signIn}
     </button>
 
     <!-- Space always reserved: without this the form jumps when the error
          appears, and the button runs away from the finger mid-tap. -->
     <p class="error small">
-      {wait > 0 ? `Muitas tentativas. Tente de novo em ${wait} s.` : error}
+      {wait > 0 ? t.login.tooManyAttempts(wait) : error}
     </p>
 
     <!-- There is no email to recover the password: the remedy is for the admin
          to generate a new invite link, and whoever forgot needs to know that
          from here. -->
-    <p class="muted small">Esqueceu a senha? Peça um link novo a quem cuida do dwnvr.</p>
+    <p class="muted small">{t.login.lostAccess}</p>
   </form>
 
   <!-- Before signing in you can already tell which dwnvr this is - useful when
