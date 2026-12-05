@@ -5,9 +5,10 @@ as decisões que valem para todas estão no [plano.md](plano.md); o estudo de
 cada atividade, no arquivo dela.
 
 **Agora (28/11/2026):** a Etapa 3 (temas) está concluída, com a
-[v0.17.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.17.0); a próxima é
-a Etapa 4 (paleta customizável). O guia de atualização da conversão (Etapa 2)
-está em [docs/upgrading.md](../../upgrading.md), com uma seção por parte.
+[v0.17.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.17.0); a Etapa 4
+(paleta customizável) saiu da 1.0.0, e a próxima é a Etapa 5 (i18n). O guia de
+atualização da conversão (Etapa 2) está em
+[docs/upgrading.md](../../upgrading.md), com uma seção por parte.
 
 ## Andamento
 
@@ -70,11 +71,8 @@ próxima, em andamento ou concluída, com a data.
   - [x] As quatro paletas e o "sistema", com o contraste conferido: PR #102, em 27/11/2026 (o "sistema" entra com o seletor)
   - [x] O seletor e onde a escolha fica: PR #103, em 28/11/2026 (na Minha conta, no `localStorage` do navegador)
   - [x] A release da etapa: a [v0.17.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.17.0), em 28/11/2026, com a CI da `main` verde
-- [ ] **Etapa 4 - paleta customizável**: não começou ([paleta.md](paleta.md))
-  - [ ] Os tokens documentados como contrato
-  - [ ] O arquivo da paleta na pasta de configuração
-  - [ ] O comando que gera a paleta
-- [ ] **Etapa 5 - i18n, pt-BR e en-US**: não começou ([i18n.md](i18n.md))
+- [x] **Etapa 4 - paleta customizável**: fora da 1.0.0, por decisão do mantenedor em 28/11/2026; fica no [TODO](../TODO_custom-palette.md) ([paleta.md](paleta.md) tem o estudo)
+- [ ] **Etapa 5 - i18n, pt-BR e en-US**: a próxima ([i18n.md](i18n.md))
   - [ ] O mecanismo e os dois catálogos
   - [ ] As telas
   - [ ] As mensagens do servidor
@@ -100,6 +98,6 @@ próxima, em andamento ou concluída, com a data.
 | [conversao-en-us.md](conversao-en-us.md) | o escopo da conversão, os passos e as decisões |
 | [glossario.md](glossario.md) | o nome en-US de cada termo do domínio |
 | [temas.md](temas.md) | o que já existe, as cores escritas direto e as paletas |
-| [paleta.md](paleta.md) | o contrato dos tokens e como a paleta se gera |
+| [paleta.md](paleta.md) | o contrato dos tokens e como a paleta se gera (fora da 1.0.0) |
 | [i18n.md](i18n.md) | o inventário do que se traduz e o que se decide na etapa |
 | [configuracao-global.md](configuracao-global.md) | o que mudou desde o estudo de 07/10 e a primeira leitura dos campos novos |

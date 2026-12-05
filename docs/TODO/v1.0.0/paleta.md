@@ -1,6 +1,8 @@
 # Paleta customizável
 
-**Status (10/11/2026): planejado.** Depende da Etapa 3 ([temas](temas.md)).
+**Status (28/11/2026): fora da 1.0.0**, por decisão do mantenedor. Fica no
+[TODO da paleta customizável](../TODO_custom-palette.md); este arquivo guarda o
+estudo de 10/11/2026.
 
 ## O que é
 

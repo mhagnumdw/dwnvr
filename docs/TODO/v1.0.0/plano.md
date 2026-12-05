@@ -116,4 +116,5 @@ incompatível:
 - as chaves do `dwnvr.yaml`, as variáveis do compose e do `dwnvr-detect` e as
   flags do binário;
 - o layout do disco, o que o `docs/architecture.md` descreve;
-- os nomes dos tokens de cor, que a paleta da Etapa 4 publica.
+- ~~os nomes dos tokens de cor, que a paleta da Etapa 4 publica~~: saiu com a
+  paleta, em 28/11/2026 ([TODO](../TODO_custom-palette.md)).
