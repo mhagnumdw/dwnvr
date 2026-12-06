@@ -89,7 +89,7 @@ repos:
   # hook look only at the commit's files, not the config's `globs`, which is
   # the whole repository.
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.1
+    rev: v0.24.2
     hooks:
       - id: markdownlint-cli2
         priority: format
@@ -140,7 +140,7 @@ repos:
   # credential. The rules are in .github/zizmor.yml. In the clone it runs
   # offline; CI hands it a token, which turns on the audits that query GitHub.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.32.0
+    rev: v1.33.1
     hooks:
       - id: zizmor
         priority: check
@@ -309,7 +309,7 @@ repos:
   # dwnvr-detect Python: lint and formatting, flake8 and black in a single
   # tool. The rules are in dwnvr-detect/ruff.toml.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
       - id: ruff-check
         priority: format
