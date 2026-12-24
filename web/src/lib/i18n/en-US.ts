@@ -46,6 +46,9 @@ const enUS: Catalog = {
     segmentWithoutInit: 'segment without init in the timeline',
     cannotPlay: (mime) => `this browser can't play ${mime}`,
     appendFailed: 'failed to append segment',
+    thumbnailHttp: (status) => `thumbnail: HTTP ${status}`,
+    thumbnailUnreadable: 'unreadable thumbnail',
+    timedOut: 'timed out',
   },
 
   cameraPicker: {

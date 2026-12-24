@@ -8,6 +8,7 @@
 // it does not exist, a hidden <video> does the same job.
 
 import { api, mediaURL } from './api.ts';
+import { t as texts } from './i18n/language.ts';
 
 const cache = new Map<string, Promise<ImageBitmap | null>>();
 const MAX_CACHE = 240; // ~a few strip screens; above that the phone's RAM suffers
@@ -185,7 +186,7 @@ async function download(url: string) {
   const res = await fetch(url, { priority: 'low' });
   // The body of an error is the API's JSON: trying to decode it as video only
   // spends a <video> to reach the same empty thumbnail.
-  if (!res.ok) throw new Error(`thumbnail: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(texts.media.thumbnailHttp(res.status));
   return new Uint8Array(await res.arrayBuffer());
 }
 
@@ -304,12 +305,12 @@ async function decodeWithVideoElement(buf: Uint8Array<ArrayBuffer>, density: num
       v.addEventListener(
         'error',
         () => {
-          rej(new Error('unreadable thumbnail'));
+          rej(new Error(texts.media.thumbnailUnreadable));
         },
         { once: true },
       );
       setTimeout(() => {
-        rej(new Error('timed out'));
+        rej(new Error(texts.media.timedOut));
       }, 8000);
     });
     return await frameOf(v, density);

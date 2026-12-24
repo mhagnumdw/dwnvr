@@ -55,6 +55,9 @@ const ptBR = {
     segmentWithoutInit: 'segmento sem init na timeline',
     cannotPlay: (mime: string) => `este navegador não reproduz ${mime}`,
     appendFailed: 'falha ao anexar segmento',
+    thumbnailHttp: (status: number) => `miniatura: HTTP ${status}`,
+    thumbnailUnreadable: 'miniatura ilegível',
+    timedOut: 'tempo esgotado',
   },
 
   cameraPicker: {
