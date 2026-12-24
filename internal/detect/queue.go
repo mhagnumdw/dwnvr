@@ -3,11 +3,12 @@ package detect
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"sync"
 	"time"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Inference is what the queue returns for each clip it serves: what the
@@ -58,7 +59,7 @@ type Queue struct {
 	// didn't answer, zero while it's up; downErr, the error of the most recent
 	// one. Guarded by mu.
 	downSince time.Time
-	downErr   string
+	downErr   *message.Message
 
 	// What the Diagnostics screen shows of the queue: the largest size it has
 	// ever had, and the times of the latest inferences. Guarded by mu.
@@ -113,7 +114,7 @@ type QueueState struct {
 // Outage is since when the object detector hasn't answered, and why.
 type Outage struct {
 	Since time.Time `json:"since"`
-	Err   string    `json:"error"`
+	*message.Message
 }
 
 // QueuedCamera is what a camera has in the queue now. Waiting never goes above
@@ -211,7 +212,7 @@ func (f *Queue) State() QueueState {
 	}
 	e.Times.InferenceMs, e.Times.WaitMs = f.inference.ms(), f.wait.ms()
 	if !f.downSince.IsZero() {
-		e.Outage = &Outage{Since: f.downSince, Err: f.downErr}
+		e.Outage = &Outage{Since: f.downSince, Message: f.downErr}
 	}
 	return e
 }
@@ -258,14 +259,14 @@ func (f *Queue) Run(ctx context.Context) {
 // `Post "<url>":` that http.Client puts in front, the same on every failure
 // and too long for the warning; and a timeout is stated with the timeout,
 // not as "context deadline exceeded". The log keeps the full error.
-func (f *Queue) reason(err error) string {
+func (f *Queue) reason(err error) *message.Message {
 	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Sprintf("não respondeu em %d s", int(f.timeout.Seconds()))
+		return msgTimeout.With(message.Params{"seconds": int(f.timeout.Seconds())})
 	}
 	if ue, ok := errors.AsType[*url.Error](err); ok {
-		return ue.Err.Error()
+		return message.From(ue.Err)
 	}
-	return err.Error()
+	return message.From(err)
 }
 
 // next takes the oldest clip from the queue, waiting if it's empty.
@@ -301,7 +302,7 @@ func (f *Queue) recordState(down bool, err error) {
 	was := !f.downSince.IsZero()
 	switch {
 	case !down:
-		f.downSince, f.downErr = time.Time{}, ""
+		f.downSince, f.downErr = time.Time{}, nil
 	case !was:
 		f.downSince, f.downErr = time.Now(), f.reason(err)
 	default:

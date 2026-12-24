@@ -14,6 +14,7 @@ import { areaInQuery } from './area.ts';
 import type { FilterArea, Point, Rule } from './area.ts';
 import type { FamilyName } from './icons.ts';
 import { t } from './i18n/language.ts';
+import { serverError, serverText, type MaybeMessage, type ServerMessage } from './server-text.ts';
 
 let onUnauthorized = () => {
   // nobody has asked for the notice yet: App registers its own on mount
@@ -39,7 +40,8 @@ export async function media(url: string, signal: AbortSignal) {
 }
 
 // check throws the error of a response before anyone reads the body. The
-// message is the one from the API's JSON; when the body is something else - the
+// message is the one from the API's JSON, in the language of the screen; when the
+// body is something else - the
 // text from http.ServeFile, the HTML of a proxy while dwnvr restarts - the
 // status is used, because statusText is empty on HTTP/2 and an empty message
 // vanishes from the screen.
@@ -49,9 +51,19 @@ async function check(res: Response) {
     throw new ApiError(t.api.sessionExpired, 401);
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string; fields?: FieldErrors };
-    throw new ApiError(body.error ?? t.api.httpStatus(res.status), res.status, body.fields);
+    const body = (await res.json().catch(() => ({}))) as MaybeMessage & FieldMessages;
+    throw new ApiError(
+      serverError(body) ?? t.api.httpStatus(res.status),
+      res.status,
+      fieldErrors(body),
+    );
   }
+}
+
+// fieldErrors writes the rejections of a form, which come as one message per
+// field, for the screen to put under each one.
+function fieldErrors({ fields = {} }: FieldMessages): FieldErrors {
+  return Object.fromEntries(Object.entries(fields).map(([name, m]) => [name, serverText(m)]));
 }
 
 // json reads the response of a fetch made on the side, without request(): the
@@ -132,10 +144,10 @@ export const api = {
   // What createUser would reject with this data, field by field, without
   // creating anyone. Empty means "all good".
   checkNew: (user: string, name: string, email: string) =>
-    request<{ fields: FieldErrors }>('users/check', {
+    request<FieldMessages>('users/check', {
       method: 'POST',
       body: JSON.stringify({ username: user, name, email }),
-    }),
+    }).then(fieldErrors),
   // An empty value clears the e-mail.
   changeEmail: (user: string, email: string) =>
     request<{ user: User }>('users/email', {
@@ -144,10 +156,10 @@ export const api = {
     }),
   // What changeEmail would reject with this email, without changing anything.
   checkEmail: (user: string, email: string) =>
-    request<{ fields: FieldErrors }>('users/email/check', {
+    request<FieldMessages>('users/email/check', {
       method: 'POST',
       body: JSON.stringify({ username: user, email }),
-    }),
+    }).then(fieldErrors),
   // The link goes whole, as the screen shows it: the server does not know which
   // address it is accessed by, and only checks that it is the person's open
   // link.
@@ -403,7 +415,12 @@ export interface Users {
 export type PersonField = 'username' | 'name' | 'email';
 
 // The rejections of a form, field by field: only the rejected fields, with the
-// message to put under each one.
+// message of each one.
+interface FieldMessages {
+  fields?: Partial<Record<PersonField, ServerMessage>>;
+}
+
+// The same, already in the text to put under each field.
 export type FieldErrors = Partial<Record<PersonField, string>>;
 
 // The token only exists in this response: the screen builds the link with it.
@@ -549,12 +566,11 @@ export interface CamerasResponse {
 // `failingSince` and `error` while it is failing, until the first send that
 // works. Without the notifier, `missing` lists the dwnvr.yaml sections that are
 // missing, and `smtpError` the reason the smtp section was rejected.
-export interface EmailAlert {
+export interface EmailAlert extends MaybeMessage {
   to?: string[];
   failingSince?: string;
-  error?: string;
   missing?: ('alerts.email.to' | 'smtp')[];
-  smtpError?: string;
+  smtpError?: ServerMessage;
 }
 
 // `error` comes when the probe failed: then `hasAudio` is "don't know", not
@@ -650,7 +666,7 @@ export interface Detector {
     cameras: Record<string, { waiting: number; busy: boolean }>;
   };
   times: { inferenceMs: number; waitMs: number };
-  outage?: { since: string; error: string };
+  outage?: ServerMessage & { since: string };
 }
 
 // `disk` disappears when storage does not answer; `detector`, without a
@@ -677,10 +693,9 @@ export const alertNotifier = (name: string) =>
 
 // An alert notifier failing since `since`, with the error of the most recent
 // failure. It disappears on the first send that works.
-export interface FailingNotifier {
+export interface FailingNotifier extends ServerMessage {
   name: string;
   since: string;
-  error: string;
 }
 
 export interface Health {
@@ -692,17 +707,17 @@ export interface Health {
   reconnectsWindowHours?: number;
   go2rtc?: { error: string; since: string };
   // Only with the smtp section rejected at boot: email stays off.
-  smtp?: { error: string };
+  smtp?: ServerMessage;
   // Only with a problem in users.json: `error` is the file unreadable at
   // boot, and `warnings` the entries that are not valid.
-  users?: { error?: string; warnings?: string[] };
+  users?: { error?: string; warnings?: ServerMessage[] };
   // `total` disappears before any camera turns alerts on; `warnings` are the
   // problems in the alerts section of dwnvr.yaml, which apply even with no
   // camera; `dropped` only comes during a drop episode, and `failing` with some
   // notifier failing.
   alerts?: {
     total?: number;
-    warnings?: string[];
+    warnings?: ServerMessage[];
     dropped?: AlertsDropped;
     failing?: FailingNotifier[];
   };
@@ -777,33 +792,31 @@ export interface Server {
     origin?: string;
     options?: string;
     readOnly: boolean;
-    write: { ok: boolean; ms: number; error?: string };
+    write: MaybeMessage & { ok: boolean; ms: number };
   };
-  go2rtc: { ok: boolean; ms: number; version?: string; error?: string; url?: string };
-  detector?: {
+  go2rtc: MaybeMessage & { ok: boolean; ms: number; version?: string; url?: string };
+  detector?: MaybeMessage & {
     ok: boolean;
     ms: number;
     model?: string;
     inputSize?: string;
     threads?: number;
-    error?: string;
     url: string;
   };
   // Only with the smtp section in dwnvr.yaml; without the login and the
   // password. `error` is the reason email is off.
-  smtp?: { host?: string; port?: number; security?: string; from?: string; error?: string };
+  smtp?: MaybeMessage & { host?: string; port?: number; security?: string; from?: string };
   // Only with an alert notifier and some camera with alerts on. `last`
   // disappears before the first send, and `error` when the last send worked.
   alerts?: AlertNotifier[];
   log?: { total: number; lines: LogLine[] };
 }
 
-export interface AlertNotifier {
+export interface AlertNotifier extends MaybeMessage {
   name: string;
   sent: number;
   failures: number;
   last?: string;
-  error?: string;
 }
 
 // --- recordings

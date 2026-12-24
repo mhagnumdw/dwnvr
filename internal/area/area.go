@@ -13,7 +13,8 @@ package area
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Point is a vertex of the area: X and Y as a fraction of the frame, with Y
@@ -30,14 +31,14 @@ type Area struct {
 // the API can send it back to the caller.
 func New(points []Point) (Area, error) {
 	if len(points) < MinAreaPoints {
-		return Area{}, fmt.Errorf("a área precisa de pelo menos %d pontos, veio com %d", MinAreaPoints, len(points))
+		return Area{}, msgTooFewPoints.With(message.Params{"min": MinAreaPoints, "count": len(points)})
 	}
 	if len(points) > MaxAreaPoints {
-		return Area{}, fmt.Errorf("a área aceita até %d pontos, veio com %d", MaxAreaPoints, len(points))
+		return Area{}, msgTooManyPoints.With(message.Params{"max": MaxAreaPoints, "count": len(points)})
 	}
 	for i, p := range points {
 		if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
-			return Area{}, fmt.Errorf("o ponto %d (%g, %g) está fora do quadro: as coordenadas vão de 0 a 1", i+1, p[0], p[1])
+			return Area{}, msgPointOutside.With(message.Params{"position": i + 1, "x": p[0], "y": p[1]})
 		}
 	}
 	return Area{Points: points}, nil
@@ -66,7 +67,7 @@ var Rules = map[string]func() Rule{
 }
 
 // ErrUnknownRule is a name that is not in Rules.
-var ErrUnknownRule = errors.New("regra da área desconhecida")
+var ErrUnknownRule = errors.New("unknown area rule")
 
 // NewRule returns the rule by name, and DefaultRule when the name is empty.
 // Unlike NewMarker, an unknown name is an error: it comes from the user (the
@@ -78,7 +79,7 @@ func NewRule(name string) (Rule, error) {
 	}
 	ctor, ok := Rules[name]
 	if !ok {
-		return nil, fmt.Errorf("%w: %q", ErrUnknownRule, name)
+		return nil, msgUnknownRule.With(message.Params{"rule": name}).Because(ErrUnknownRule)
 	}
 	return ctor(), nil
 }

@@ -139,8 +139,9 @@ func TestCreateUserRejectsByField(t *testing.T) {
 	if rec.Code != http.StatusBadRequest || len(fields) != 2 || fields["username"] == nil || fields["email"] == nil {
 		t.Errorf("status %d, %s", rec.Code, rec.Body)
 	}
-	if resp["error"] != fields["username"] {
-		t.Errorf("error %q, expected the username rejection", resp["error"])
+	first, _ := fields["username"].(map[string]any)
+	if resp["code"] != "usernameTaken" || resp["code"] != first["code"] || resp["error"] != first["error"] {
+		t.Errorf("answer %v, expected the username rejection", resp)
 	}
 }
 

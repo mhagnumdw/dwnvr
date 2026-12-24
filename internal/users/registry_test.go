@@ -4,8 +4,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 func TestMissingFileIsAnEmptyRegistry(t *testing.T) {
@@ -87,7 +90,7 @@ func TestInvalidEntryIsLeftOutWithoutVanishing(t *testing.T) {
 		t.Errorf("want 4 warnings, got %d: %v", len(warnings), warnings)
 	}
 	for _, want := range []string{"#1", "#2", "#3", "#4"} {
-		if !strings.Contains(strings.Join(warnings, "\n"), want) {
+		if !slices.ContainsFunc(warnings, func(m *message.Message) bool { return strings.Contains(m.Text, want) }) {
 			t.Errorf("no warning for entry %s: %v", want, warnings)
 		}
 	}

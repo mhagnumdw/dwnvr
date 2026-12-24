@@ -11,6 +11,7 @@
   import { t } from '../lib/i18n/language.ts';
   import type { CameraAlert, EmailAlert, CameraArea, AlertWhere } from '../lib/api.ts';
   import { since } from '../lib/notices.ts';
+  import { serverError } from '../lib/server-text.ts';
   import { FAMILIES, FAMILY_NAMES, iconURL, pageColor } from '../lib/icons.ts';
   import type { FamilyName } from '../lib/icons.ts';
   import type { Schedule } from '../lib/schedules.ts';
@@ -91,7 +92,7 @@
   const noSmtp = $derived(!!byEmail?.missing?.includes('smtp'));
   // The missing smtp section, or the rejected one, with the reason the boot
   // gave, and whatever else is missing for the alert to go out by email.
-  const smtpDisabled = $derived(t.alertTab.emailOff(byEmail?.smtpError ?? '', noList));
+  const smtpDisabled = $derived(t.alertTab.emailOff(serverError(byEmail?.smtpError) ?? '', noList));
   const nAddresses = $derived(t.alertTab.addresses(addresses.length));
 </script>
 
@@ -172,7 +173,7 @@
         {t.alertTab.failing(
           nAddresses,
           since(byEmail.failingSince, Date.now()),
-          byEmail.error ?? '',
+          serverError(byEmail) ?? '',
         )}
       </p>
       <p class="muted">{t.alertTab.alsoMarked}</p>

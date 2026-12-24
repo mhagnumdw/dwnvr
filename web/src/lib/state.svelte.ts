@@ -10,8 +10,7 @@ import type {
   EmailAlert,
   RegisteredCamera,
   Camera,
-  AlertsDropped,
-  FailingNotifier,
+  Health,
   Disco,
   Go2rtcDrift,
   Detector,
@@ -139,14 +138,9 @@ export interface HealthState {
   detector: Detector | null;
   reconnectsWindowHours: number | null;
   go2rtc: { error: string; since: string } | null;
-  smtp: { error: string } | null;
-  users: { error?: string; warnings?: string[] } | null;
-  alerts: {
-    total?: number;
-    warnings?: string[];
-    dropped?: AlertsDropped;
-    failing?: FailingNotifier[];
-  } | null;
+  smtp: NonNullable<Health['smtp']> | null;
+  users: NonNullable<Health['users']> | null;
+  alerts: NonNullable<Health['alerts']> | null;
   updatedAt: number;
   failingSince: number | null;
 }

@@ -1,11 +1,12 @@
 package config
 
 import (
-	"fmt"
 	"net"
 	"net/mail"
 	"slices"
 	"strings"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // SMTP is the server that sends dwnvr's e-mails, like the invite link.
@@ -26,70 +27,67 @@ type SMTP struct {
 	// Username, when it's an address.
 	From string `yaml:"from"`
 
-	// Problem is why the section, filled in, doesn't work, or empty. With it
+	// Problem is why the section, filled in, doesn't work, or nil. With it
 	// e-mail stays off until someone fixes dwnvr.yaml: there's no default to
-	// stand in for a wrong server. In pt-BR, because Diagnostics shows it.
-	Problem string `yaml:"-"`
+	// stand in for a wrong server.
+	Problem *message.Message `yaml:"-"`
 }
 
 // Enabled says whether a server is configured and passed the check.
-func (s SMTP) Enabled() bool { return s.Host != "" && s.Problem == "" }
+func (s SMTP) Enabled() bool { return s.Host != "" && s.Problem == nil }
 
 // SMTPSecurityModes are the values accepted in smtp.security.
 var SMTPSecurityModes = []string{"starttls", "tls", "none"}
 
 // check fills in the section's defaults and says what keeps it from working,
-// or "" if nothing. The whole section empty isn't an error: it's e-mail
+// or nil if nothing. The whole section empty isn't an error: it's e-mail
 // turned off.
-func (s *SMTP) check() string {
+func (s *SMTP) check() *message.Message {
 	if s.Host == "" {
 		if *s != (SMTP{}) {
-			return "smtp.host vazio: sem ele não há para onde enviar"
+			return msgSMTPHostEmpty.New()
 		}
-		return ""
+		return nil
 	}
 	if strings.ContainsAny(s.Host, " /") {
-		return fmt.Sprintf("smtp.host %q não é um nome nem um IP", s.Host)
+		return msgSMTPHostInvalid.With(message.Params{"value": s.Host})
 	}
 	if _, _, err := net.SplitHostPort(s.Host); err == nil {
-		return fmt.Sprintf("smtp.host %q: a porta vai em smtp.port", s.Host)
+		return msgSMTPHostWithPort.With(message.Params{"value": s.Host})
 	}
 
 	if s.Security == "" {
 		s.Security = SMTPSecurityModes[0]
 	}
 	if !slices.Contains(SMTPSecurityModes, s.Security) {
-		n := len(SMTPSecurityModes)
-		return fmt.Sprintf("smtp.security %q fora do aceito: use %s ou %s", s.Security,
-			strings.Join(SMTPSecurityModes[:n-1], ", "), SMTPSecurityModes[n-1])
+		return unknownValue("smtp.security", s.Security, SMTPSecurityModes)
 	}
 	if s.Port == 0 {
 		s.Port = DefaultSMTPPort[s.Security]
 	}
 	if !SMTPPortRange.Contains(int64(s.Port)) {
-		return fmt.Sprintf("smtp.port %d fora do aceito: use %s", s.Port, SMTPPortRange)
+		return SMTPPortRange.reject("smtp.port", s.Port)
 	}
 
 	if (s.Username == "") != (s.Password == "") {
-		return "smtp.username e smtp.password vão juntos: preencha os dois, ou nenhum se o servidor não pede login"
+		return msgSMTPLoginIncomplete.New()
 	}
 	// net/smtp only sends the password over TLS or to the local machine, and
 	// checks it by the name written here: these three are the ones it
 	// accepts.
 	local := s.Host == "localhost" || s.Host == "127.0.0.1" || s.Host == "::1"
 	if s.Security == "none" && s.Username != "" && !local {
-		return fmt.Sprintf("smtp.security none com login em %s: a senha só sai com TLS; use starttls ou tls",
-			s.Host)
+		return msgSMTPLoginWithoutTLS.With(message.Params{"host": s.Host})
 	}
 
 	if s.From == "" {
 		if _, err := mail.ParseAddress(s.Username); err != nil {
-			return "smtp.from vazio, e o smtp.username não é um endereço de e-mail: diga o remetente no smtp.from"
+			return msgSMTPFromEmpty.New()
 		}
 		s.From = s.Username
 	}
 	if _, err := mail.ParseAddress(s.From); err != nil {
-		return fmt.Sprintf("smtp.from %q não é um endereço de e-mail", s.From)
+		return msgSMTPFromInvalid.With(message.Params{"value": s.From})
 	}
-	return ""
+	return nil
 }

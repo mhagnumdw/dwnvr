@@ -234,7 +234,7 @@ func TestWriteTest(t *testing.T) {
 	// reuses and deletes it.
 	fixture(t, s.cfg.Storage.Root, testFile, "sobra")
 	e := s.testWrite()
-	if !e.OK || e.Error != "" {
+	if !e.OK || e.Message != nil {
 		t.Fatalf("write to a writable directory: %+v", e)
 	}
 	leftovers, _ := os.ReadDir(s.cfg.Storage.Root)
@@ -245,7 +245,7 @@ func TestWriteTest(t *testing.T) {
 	}
 
 	s.cfg.Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
-	if e := s.testWrite(); e.OK || e.Error != "o diretório do storage não existe" {
+	if e := s.testWrite(); e.OK || e.Message == nil || e.Code != "writeTestNoDirectory" {
 		t.Errorf("nonexistent storage: %+v", e)
 	}
 }
@@ -258,7 +258,7 @@ func TestWriteFailureDoesNotFloodTheLog(t *testing.T) {
 	s.log = slog.New(h)
 	s.cfg.Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
 	for range 3 {
-		s.testWrite()
+		_ = s.testWrite()
 	}
 	if _, total := h.Recent(); total != 1 {
 		t.Errorf("3 identical failures produced %d warnings, expected 1", total)
@@ -268,9 +268,9 @@ func TestWriteFailureDoesNotFloodTheLog(t *testing.T) {
 	// warns again.
 	root := s.cfg.Storage.Root
 	s.cfg.Storage.Root = t.TempDir()
-	s.testWrite()
+	_ = s.testWrite()
 	s.cfg.Storage.Root = root
-	s.testWrite()
+	_ = s.testWrite()
 	if _, total := h.Recent(); total != 2 {
 		t.Errorf("failure after a success: %d warnings, expected 2", total)
 	}
@@ -293,7 +293,7 @@ func TestHandleServerDiagnostics(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Go2RTC.OK || got.Go2RTC.Error == "" {
+	if got.Go2RTC.OK || got.Go2RTC.Message == nil {
 		t.Errorf("go2rtc without a client: %+v", got.Go2RTC)
 	}
 	if !got.Storage.Write.OK {

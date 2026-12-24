@@ -187,8 +187,8 @@ can't leave the others stopped. At boot, each such value:
 
   ```text
   value out of range in the configuration; the default applies until it is fixed
-  file=/etc/dwnvr/cameras.json cam=cam_portao field=quotaMB value=5
-  accepted="100 MB ou mais" using=10240
+  file=/etc/dwnvr/cameras.json cam=cam_portao
+  problem="quotaMB 5 not accepted: use 100 MB or more" using=10240
   ```
 
 In `cameras.json`, zero and an absent field mean "use the default" and never
@@ -454,7 +454,7 @@ in the bell in the header, and also goes to the log:
 
 ```text
 e-mail off: the smtp section of dwnvr.yaml is unusable until it is fixed
-file=/etc/dwnvr/dwnvr.yaml problem="smtp.security \"ssl\" fora do aceito: use starttls, tls ou none"
+file=/etc/dwnvr/dwnvr.yaml problem="smtp.security \"ssl\" not accepted: use starttls, tls or none"
 ```
 
 To check without registering anyone, open the **Este servidor** (This server)
@@ -573,7 +573,7 @@ password, becomes a warning in the log and in the Diagnóstico, and counts as
 not written: dwnvr still starts.
 
 ```text
-level=WARN msg="value out of range in the configuration; the default applies until it is fixed" file=/etc/dwnvr/dwnvr.yaml field=server.publicUrl value=dwnvr.exemplo.ts.net accepted="o endereço do dwnvr, como https://dwnvr.exemplo.ts.net" using="nenhum: o e-mail de alerta sai sem o botão"
+level=WARN msg="value out of range in the configuration; the default applies until it is fixed" file=/etc/dwnvr/dwnvr.yaml problem="server.publicUrl \"dwnvr.exemplo.ts.net\" not accepted: use dwnvr's address, like https://dwnvr.example.ts.net" using="none: the alert e-mail goes out without the button"
 ```
 
 `dwnvr.yaml` is only read when dwnvr starts: the new address applies after

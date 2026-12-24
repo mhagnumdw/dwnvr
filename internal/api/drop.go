@@ -118,7 +118,7 @@ func (s *Server) handleSessionWarning(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Sec-WebSocket-Key")
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || key == "" ||
 		r.Header.Get("Sec-WebSocket-Version") != "13" {
-		writeError(w, http.StatusBadRequest, "esperava um websocket")
+		writeError(w, http.StatusBadRequest, msgWebSocketOnly.New())
 		return
 	}
 	conn, rw, err := http.NewResponseController(w).Hijack()

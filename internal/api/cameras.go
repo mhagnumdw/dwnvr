@@ -2,13 +2,11 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // handleSaveCamera registers or changes a camera.
@@ -20,13 +18,13 @@ import (
 func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 	var cam config.Camera
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&cam); err != nil {
-		writeError(w, http.StatusBadRequest, "corpo inválido")
+		writeError(w, http.StatusBadRequest, msgInvalidBody.New())
 		return
 	}
 
 	cam = cam.WithAreaIDs()
-	if err := validateCamera(s.cfg, cam); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+	if m := validateCamera(s.cfg, cam); m != nil {
+		writeError(w, http.StatusBadRequest, m)
 		return
 	}
 
@@ -36,7 +34,7 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 	if streams, err := s.client.Streams(r.Context()); err == nil {
 		if _, ok := streams[cam.ID]; !ok {
 			writeError(w, http.StatusBadRequest,
-				fmt.Sprintf("o go2rtc não tem nenhum stream chamado %q", cam.ID))
+				msgStreamNotFound.With(message.Params{"stream": cam.ID}))
 			return
 		}
 	}
@@ -72,7 +70,7 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		idx, err := s.store.Load(cam.ID)
 		if err != nil {
-			s.fail(w, "lendo o índice da câmera", err)
+			s.fail(w, msgReadingCameraIndex, err)
 			return
 		}
 		if days := idx.Days(); len(days) > 0 {
@@ -82,7 +80,7 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.cfg.SaveCameras(cams); err != nil {
-		s.fail(w, "gravando cameras.json", err)
+		s.fail(w, msgSavingCameras, err)
 		return
 	}
 	s.mgr.Set(cam)
@@ -110,7 +108,7 @@ func (s *Server) handleDeleteCamera(w http.ResponseWriter, r *http.Request) {
 	defer s.registry.Unlock()
 
 	if !s.knownCamera(id) {
-		writeError(w, http.StatusNotFound, "câmera não cadastrada")
+		writeError(w, http.StatusNotFound, msgCameraNotFound.New())
 		return
 	}
 
@@ -123,7 +121,7 @@ func (s *Server) handleDeleteCamera(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.cfg.SaveCameras(kept); err != nil {
-		s.fail(w, "gravando cameras.json", err)
+		s.fail(w, msgSavingCameras, err)
 		return
 	}
 	s.mgr.Remove(id)
@@ -140,7 +138,7 @@ func (s *Server) handleDeleteCamera(w http.ResponseWriter, r *http.Request) {
 	// the EnsureDirs of the next segment recreate the just-deleted directory.
 	freed, err := s.store.Camera(id).Purge()
 	if err != nil {
-		s.fail(w, "apagando as gravações", err)
+		s.fail(w, msgDeletingRecordings, err)
 		return
 	}
 	s.store.Forget(id)
@@ -154,17 +152,17 @@ func (s *Server) handleDeleteCamera(w http.ResponseWriter, r *http.Request) {
 // different: in front of the screen there is someone to read the message and
 // fix it on the spot, so instead of swapping in the default in silence, the API
 // returns what is wrong.
-func validateCamera(cfg *config.Config, cam config.Camera) error {
+func validateCamera(cfg *config.Config, cam config.Camera) *message.Message {
 	if err := config.ValidateCameraID(cam.ID); err != nil {
-		return err
+		return message.From(err)
 	}
 	_, warnings := cfg.CheckCamera(cam)
 	if len(warnings) == 0 {
 		return nil
 	}
-	texts := make([]string, len(warnings))
+	problems := make([]*message.Message, len(warnings))
 	for i, a := range warnings {
-		texts[i] = a.Text()
+		problems[i] = a.Problem
 	}
-	return errors.New(strings.Join(texts, "; "))
+	return msgCameraRejected.With(message.Params{"problems": problems})
 }

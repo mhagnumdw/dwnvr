@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // sidecar is the Detector that sends the clip to the `dwnvr-detect` container
@@ -118,7 +120,7 @@ func SidecarHealth(ctx context.Context, url string) (Health, error) {
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return Health{}, fmt.Errorf("não respondeu em %d s", int(healthTimeout.Seconds()))
+			return Health{}, msgTimeout.With(message.Params{"seconds": int(healthTimeout.Seconds())})
 		}
 		if ue, ok := errors.AsType[*neturl.Error](err); ok {
 			return Health{}, ue.Err

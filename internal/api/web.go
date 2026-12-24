@@ -20,7 +20,7 @@ func (s *Server) webHandler() http.Handler {
 	sub, err := fs.Sub(dist, "dist")
 	if err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeError(w, http.StatusInternalServerError, "interface indisponível")
+			writeError(w, http.StatusInternalServerError, msgUIUnavailable.New())
 		})
 	}
 

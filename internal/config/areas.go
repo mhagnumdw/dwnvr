@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/mhagnumdw/dwnvr/internal/area"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Area is an area drawn over the camera's image, with the name the person
@@ -81,9 +82,12 @@ func checkAreas(cam Camera, av *[]Warning) []Area {
 	kept := make([]Area, 0, len(cam.Areas))
 	names := map[string]bool{}
 	ids := map[string]bool{}
-	reject := func(i int, a Area, accepted string) {
-		*av = append(*av, Warning{Camera: cam.ID, Field: fmt.Sprintf("areas[%d]", i),
-			Value: fmt.Sprintf("%q", a.Name), Accepted: accepted, InEffect: "a área fica de fora"})
+	reject := func(i int, a Area, kind message.Kind, p message.Params) {
+		if p == nil {
+			p = message.Params{}
+		}
+		p["field"], p["value"] = fmt.Sprintf("areas[%d]", i), a.Name
+		*av = append(*av, Warning{Camera: cam.ID, Problem: kind.With(p), InEffect: "the area is left out"})
 	}
 	for i, a := range cam.Areas {
 		name := strings.ToLower(strings.TrimSpace(a.Name))
@@ -91,20 +95,19 @@ func checkAreas(cam Camera, av *[]Warning) []Area {
 		_, errPoints := area.New(a.Points)
 		switch {
 		case len(kept) >= area.MaxAreasPerCamera:
-			reject(i, a, fmt.Sprintf("até %d áreas por câmera", area.MaxAreasPerCamera))
+			reject(i, a, msgAreasTooMany, message.Params{"max": area.MaxAreasPerCamera})
 		case name == "":
-			reject(i, a, "um nome, que não fique vazio")
+			reject(i, a, msgAreaNameEmpty, nil)
 		case names[name]:
-			reject(i, a, "um nome que não se repita na câmera")
+			reject(i, a, msgAreaNameRepeated, nil)
 		case !validAreaID(a.ID):
-			reject(i, a, fmt.Sprintf("um id de 1 a %d letras minúsculas e dígitos", maxAreaIDLen))
+			reject(i, a, msgAreaIDInvalid, message.Params{"max": maxAreaIDLen})
 		case ids[a.ID]:
-			reject(i, a, "um id que não se repita na câmera")
+			reject(i, a, msgAreaIDRepeated, nil)
 		case errRule != nil:
-			reject(i, a, "a regra "+acceptedRules())
+			reject(i, a, msgAreaRuleUnknown, message.Params{"accepted": ruleNames()})
 		case errPoints != nil:
-			reject(i, a, fmt.Sprintf("de %d a %d pontos, com as coordenadas de 0 a 1",
-				area.MinAreaPoints, area.MaxAreaPoints))
+			reject(i, a, msgAreaPoints, message.Params{"min": area.MinAreaPoints, "max": area.MaxAreaPoints})
 		default:
 			names[name] = true
 			ids[a.ID] = true
@@ -127,11 +130,11 @@ func validAreaID(id string) bool {
 	return strings.Trim(id, areaIDAlphabet) == ""
 }
 
-func acceptedRules() string {
+func ruleNames() []string {
 	names := make([]string, 0, len(area.Rules))
 	for n := range area.Rules {
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	return strings.Join(names, " ou ")
+	return names
 }

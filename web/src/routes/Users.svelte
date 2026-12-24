@@ -153,7 +153,7 @@
 
   async function checkNew(): Promise<FieldErrors> {
     if (!newItem) return {};
-    return (await api.checkNew(newItem.username, newItem.name, newItem.email)).fields;
+    return await api.checkNew(newItem.username, newItem.name, newItem.email);
   }
 
   function openNew() {
@@ -313,7 +313,7 @@
 
   async function checkEmail(): Promise<FieldErrors> {
     if (!editingEmail) return {};
-    return (await api.checkEmail(editingEmail.u.username, editingEmail.email)).fields;
+    return await api.checkEmail(editingEmail.u.username, editingEmail.email);
   }
 
   function closeEmail() {

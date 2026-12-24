@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // SMTP sends through the server in the smtp section of dwnvr.yaml. One
@@ -49,8 +50,8 @@ func NewSMTP(cfg config.SMTP) (*SMTP, error) {
 // security starttls, a server that doesn't offer STARTTLS gets neither the
 // message nor the password: nothing goes out without TLS.
 //
-// Its errors are sentences for the admin on the Diagnostics screen, in pt-BR
-// until i18n.
+// The errors of the delivery are sentences for the admin on the Diagnostics
+// screen (see messages.go).
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if err := m.check(); err != nil {
 		return err
@@ -63,7 +64,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	defer cancel()
 	err = s.deliver(ctx, m.To, msg)
 	if errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("o servidor %s não respondeu em %v: %w", s.address(), s.timeout, err)
+		return failed(msgTimeout, message.Params{"address": s.address(), "timeout": s.timeout.String()}, err)
 	}
 	return err
 }
@@ -80,7 +81,7 @@ func (s *SMTP) deliver(ctx context.Context, to []string, msg []byte) error {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "tcp", s.address())
 	if err != nil {
-		return fmt.Errorf("conectando em %s: %w", s.address(), err)
+		return failed(msgConnect, message.Params{"address": s.address()}, err)
 	}
 	// net/smtp knows nothing about contexts: the deadline goes on the
 	// connection, and cancellation (the screen that gave up) closes it.
@@ -93,51 +94,51 @@ func (s *SMTP) deliver(ctx context.Context, to []string, msg []byte) error {
 		tc := tls.Client(conn, s.tls())
 		if err := tc.HandshakeContext(ctx); err != nil {
 			_ = conn.Close()
-			return fmt.Errorf("abrindo o TLS com %s: %w", s.address(), err)
+			return failed(msgTLS, message.Params{"address": s.address()}, err)
 		}
 		conn = tc
 	}
 	c, err := smtp.NewClient(conn, s.cfg.Host)
 	if err != nil {
 		_ = conn.Close()
-		return fmt.Errorf("falando com %s: %w", s.address(), err)
+		return failed(msgGreeting, message.Params{"address": s.address()}, err)
 	}
 	defer func() { _ = c.Close() }()
 
 	if s.cfg.Security == "starttls" {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return fmt.Errorf("%s não oferece STARTTLS: nada foi enviado, nem a senha", s.address())
+			return msgNoStartTLS.With(message.Params{"address": s.address()})
 		}
 		if err := c.StartTLS(s.tls()); err != nil {
-			return fmt.Errorf("abrindo o TLS com %s: %w", s.address(), err)
+			return failed(msgTLS, message.Params{"address": s.address()}, err)
 		}
 	}
 	if s.cfg.Username != "" {
 		if ok, _ := c.Extension("AUTH"); !ok {
-			return fmt.Errorf("%s não aceita login, e o smtp.username está preenchido", s.address())
+			return msgNoLogin.With(message.Params{"address": s.address()})
 		}
 		if err := c.Auth(smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)); err != nil {
-			return fmt.Errorf("o servidor recusou o login: %w", asReceived(err))
+			return failed(msgLoginRefused, nil, asReceived(err))
 		}
 	}
 
 	if err := c.Mail(s.from.Address); err != nil {
-		return fmt.Errorf("o servidor recusou o remetente %s: %w", s.from.Address, asReceived(err))
+		return failed(msgSenderRefused, message.Params{"email": s.from.Address}, asReceived(err))
 	}
 	for _, p := range to {
 		if err := c.Rcpt(p); err != nil {
-			return fmt.Errorf("o servidor recusou o destinatário %s: %w", p, asReceived(err))
+			return failed(msgRecipientRefused, message.Params{"email": p}, asReceived(err))
 		}
 	}
 	w, err := c.Data()
 	if err != nil {
-		return fmt.Errorf("o servidor recusou a mensagem: %w", asReceived(err))
+		return failed(msgMessageRefused, nil, asReceived(err))
 	}
 	if _, err := w.Write(msg); err != nil {
-		return fmt.Errorf("enviando a mensagem: %w", err)
+		return failed(msgSending, nil, err)
 	}
 	if err := w.Close(); err != nil {
-		return fmt.Errorf("o servidor recusou a mensagem: %w", asReceived(err))
+		return failed(msgMessageRefused, nil, asReceived(err))
 	}
 	// With the 250 at the end of the message, it already belongs to the
 	// server: a failed QUIT doesn't undo it.

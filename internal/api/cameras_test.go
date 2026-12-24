@@ -296,8 +296,8 @@ func TestSaveCameraWithAreas(t *testing.T) {
 		Areas: []config.Area{{Name: "Portão", Points: points[:2]}}})
 	rec := httptest.NewRecorder()
 	s.handleSaveCamera(rec, httptest.NewRequest(http.MethodPost, "/api/cameras", bytes.NewReader(b)))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "pontos") {
-		t.Errorf("HTTP %d: %s, want 400 mentioning the points (pontos)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "areaPoints") {
+		t.Errorf("HTTP %d: %s, want 400 mentioning the points", rec.Code, rec.Body.String())
 	}
 }
 

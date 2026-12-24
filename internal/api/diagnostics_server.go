@@ -21,6 +21,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/alert"
 	"github.com/mhagnumdw/dwnvr/internal/detect"
 	"github.com/mhagnumdw/dwnvr/internal/logbuf"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // The "This server" card in Diagnostics: the machine that records, seen from
@@ -64,13 +65,13 @@ type serverInfo struct {
 }
 
 // alertNotifierInfo is the Dispatcher's NotifierState. Ultimo disappears before
-// the first send, and Error when the last send succeeded.
+// the first send, and the message when the last send succeeded.
 type alertNotifierInfo struct {
 	Name     string     `json:"name"`
 	Sent     int64      `json:"sent"`
 	Failures int64      `json:"failures"`
 	Last     *time.Time `json:"last,omitempty"`
-	Error    string     `json:"error,omitempty"`
+	*message.Message
 }
 
 // collection is the moment of the reading on the server's clock, in its time
@@ -158,16 +159,16 @@ type storageInfo struct {
 }
 
 type write struct {
-	OK    bool   `json:"ok"`
-	Ms    int64  `json:"ms"`
-	Error string `json:"error,omitempty"`
+	OK bool  `json:"ok"`
+	Ms int64 `json:"ms"`
+	*message.Message
 }
 
 type go2rtcInfo struct {
 	OK      bool   `json:"ok"`
 	Ms      int64  `json:"ms"`
 	Version string `json:"version,omitempty"`
-	Error   string `json:"error,omitempty"`
+	*message.Message
 	// URL is the address dwnvr actually uses, without user and password.
 	URL string `json:"url,omitempty"`
 }
@@ -178,8 +179,8 @@ type detectorInfo struct {
 	Model     string `json:"model,omitempty"`
 	InputSize string `json:"inputSize,omitempty"`
 	Threads   int    `json:"threads,omitempty"`
-	Error     string `json:"error,omitempty"`
-	URL       string `json:"url"`
+	*message.Message
+	URL string `json:"url"`
 }
 
 type logInfo struct {
@@ -238,7 +239,7 @@ func notifiersInDiagnostics(c *alert.Dispatcher) []alertNotifierInfo {
 	}
 	var out []alertNotifierInfo
 	for _, m := range c.NotifierStates() {
-		info := alertNotifierInfo{Name: m.Name, Sent: m.Sent, Failures: m.Failures, Error: m.Err}
+		info := alertNotifierInfo{Name: m.Name, Sent: m.Sent, Failures: m.Failures, Message: m.Err}
 		if !m.Last.IsZero() {
 			info.Last = &m.Last
 		}
@@ -638,7 +639,7 @@ const writeDeadline = 5 * time.Second
 // disk.
 func (s *Server) testWrite() write {
 	if !s.writing.CompareAndSwap(false, true) {
-		return write{Error: "o teste anterior ainda não terminou: o disco não está respondendo"}
+		return write{Message: msgWriteStuck.New()}
 	}
 	ready := make(chan write, 1)
 	go func() {
@@ -651,7 +652,7 @@ func (s *Server) testWrite() write {
 				s.log.Warn("storage write test failed", "err", err)
 			}
 			s.writeErr = err.Error()
-			ready <- write{Ms: ms, Error: writeReason(err)}
+			ready <- write{Ms: ms, Message: writeReason(err)}
 			return
 		}
 		s.writeErr = ""
@@ -661,7 +662,8 @@ func (s *Server) testWrite() write {
 	case e := <-ready:
 		return e
 	case <-time.After(writeDeadline):
-		return write{Ms: writeDeadline.Milliseconds(), Error: "o disco não respondeu em " + writeDeadline.String()}
+		return write{Ms: writeDeadline.Milliseconds(),
+			Message: msgWriteTimeout.With(message.Params{"seconds": int(writeDeadline.Seconds())})}
 	}
 }
 
@@ -695,25 +697,25 @@ func writeTest(root string) (err error) {
 // writeReason translates the errors that have a known cause. The rest goes
 // generic to the screen, with the detail in the log - as fail() does with a
 // filesystem error.
-func writeReason(err error) string {
+func writeReason(err error) *message.Message {
 	switch {
 	case errors.Is(err, syscall.EROFS):
-		return "o sistema de arquivos está somente leitura"
+		return msgWriteReadOnly.New()
 	case errors.Is(err, os.ErrPermission):
-		return "sem permissão de escrita (confira DWNVR_UID e DWNVR_GID)"
+		return msgWriteNoPermission.New()
 	case errors.Is(err, syscall.ENOSPC):
-		return "disco cheio"
+		return msgWriteDiskFull.New()
 	case errors.Is(err, os.ErrNotExist):
-		return "o diretório do storage não existe"
+		return msgWriteNoDirectory.New()
 	}
-	return "falhou (detalhe no log do dwnvr)"
+	return msgWriteFailed.New()
 }
 
 // ---- go2rtc ----------------------------------------------------------------
 
 func (s *Server) probeGo2RTC(ctx context.Context) go2rtcInfo {
 	if s.client == nil {
-		return go2rtcInfo{Error: "não configurado"}
+		return go2rtcInfo{Message: msgGo2rtcNotSet.New()}
 	}
 	start := time.Now()
 	v, err := s.client.Version(ctx)
@@ -722,7 +724,7 @@ func (s *Server) probeGo2RTC(ctx context.Context) go2rtcInfo {
 		// Same exposure as go2rtcError in /api/cameras: the network error is
 		// the diagnosis, and the URL in it carries no password (the client
 		// sends Basic Auth in a header).
-		info.Error = err.Error()
+		info.Message = message.From(err)
 		return info
 	}
 	info.OK, info.Version = true, v
@@ -740,7 +742,7 @@ func (s *Server) probeDetector(ctx context.Context) *detectorInfo {
 	health, err := detect.SidecarHealth(ctx, s.cfg.Detector.URL)
 	info := &detectorInfo{Ms: time.Since(start).Milliseconds(), URL: withoutCredential(s.cfg.Detector.URL)}
 	if err != nil {
-		info.Error = err.Error()
+		info.Message = message.From(err)
 		return info
 	}
 	info.OK, info.Model, info.InputSize, info.Threads = true, health.Model, health.InputSize, health.Threads

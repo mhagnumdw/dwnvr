@@ -65,27 +65,27 @@ type Attachment struct {
 // that don't fit in its header, would write over the message.
 func (m Message) check() error {
 	if len(m.To) == 0 {
-		return errors.New("mensagem sem destinatário")
+		return errors.New("message without a recipient")
 	}
 	for _, p := range m.To {
 		if a, err := mail.ParseAddress(p); err != nil || a.Address != p {
-			return fmt.Errorf("destinatário %q não é um endereço de e-mail", p)
+			return fmt.Errorf("recipient %q isn't an e-mail address", p)
 		}
 	}
 	if strings.ContainsAny(m.Subject, "\r\n") {
-		return errors.New("assunto com quebra de linha")
+		return errors.New("subject with a line break")
 	}
 	for _, a := range m.Attachments {
 		// FormatMediaType returns empty for what doesn't fit in the header; a
 		// name with accents it encodes (RFC 2231).
 		if a.Name == "" || strings.ContainsAny(a.Name, "\r\n") || disposition(a) == "" {
-			return fmt.Errorf("anexo com nome %q", a.Name)
+			return fmt.Errorf("attachment named %q", a.Name)
 		}
 		if mime.FormatMediaType(a.Type, nil) == "" {
-			return fmt.Errorf("anexo %q com tipo %q", a.Name, a.Type)
+			return fmt.Errorf("attachment %q of type %q", a.Name, a.Type)
 		}
 		if a.InlineID != "" && (m.HTML == "" || !validID(a.InlineID)) {
-			return fmt.Errorf("anexo %q no corpo com id %q", a.Name, a.InlineID)
+			return fmt.Errorf("inline attachment %q with id %q", a.Name, a.InlineID)
 		}
 	}
 	return nil

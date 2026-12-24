@@ -12,7 +12,7 @@ func TestSMTPWithoutSectionStaysOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SMTP.Enabled() || cfg.SMTP.Problem != "" {
+	if cfg.SMTP.Enabled() || cfg.SMTP.Problem != nil {
 		t.Errorf("smtp %+v, expected off and without a problem", cfg.SMTP)
 	}
 }
@@ -80,7 +80,7 @@ func TestSMTPProblemDisablesWithReason(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if cfg.SMTP.Enabled() || !strings.Contains(cfg.SMTP.Problem, c.field) {
+		if cfg.SMTP.Enabled() || !strings.Contains(cfg.SMTP.Problem.Error(), c.field) {
 			t.Errorf("%s: on %v, problem %q; expected off citing %s",
 				c.name, cfg.SMTP.Enabled(), cfg.SMTP.Problem, c.field)
 		}

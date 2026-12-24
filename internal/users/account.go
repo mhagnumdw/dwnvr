@@ -25,7 +25,7 @@ func (c *Registry) ChangePassword(ctx context.Context, username, current, newPas
 		return User{}, err
 	}
 	if !matches {
-		return User{}, ValidationError("a senha atual não confere")
+		return User{}, ValidationError{msgPassWrong.New()}
 	}
 	stored, err := HashPassword(ctx, newPassword)
 	if err != nil {
@@ -39,7 +39,7 @@ func (c *Registry) ChangePassword(ctx context.Context, username, current, newPas
 		// The admin generated a new link, or another device changed the password,
 		// during the hash: the verified password is no longer the one that holds.
 		if a.Users[i].PasswordHash != u.PasswordHash {
-			return ValidationError("a senha mudou enquanto isso: entre de novo")
+			return ValidationError{msgPassChanged.New()}
 		}
 		a.Users[i].PasswordHash = stored
 		u = a.Users[i]

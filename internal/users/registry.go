@@ -5,8 +5,8 @@
 // an admin, and is the way back if everything goes wrong. Here is only what the
 // screen writes.
 //
-// Validation messages, the file warnings and the errors the API shows are in
-// pt-BR, because they reach the screen; they move to the catalogs with i18n.
+// What reaches the screen, the validation errors and the file warnings
+// included, is a message with a code (see messages.go).
 package users
 
 import (
@@ -25,6 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Role says what the person can do. The admin does everything; the viewer
@@ -101,9 +102,7 @@ func (u User) Status(now time.Time) string {
 
 // ValidationError is the error for what someone typed or asked for, with the
 // message to be read on screen. The API returns it as 400.
-type ValidationError string
-
-func (e ValidationError) Error() string { return string(e) }
+type ValidationError struct{ *message.Message }
 
 // The fields of the person forms, with their name in the API JSON: they're
 // the keys of FieldErrors.
@@ -120,10 +119,10 @@ var fieldOrder = []string{FieldName, FieldUsername, FieldEmail}
 // field (FieldUsername, FieldName, FieldEmail) and the value, the message for
 // the screen, under it. Empty means "all good". As an error, the API returns it
 // as 400, with the messages per field.
-type FieldErrors map[string]string
+type FieldErrors map[string]*message.Message
 
-// Error is the first one, in screen order, for whoever shows just one.
-func (r FieldErrors) Error() string {
+// First is the first one, in screen order, for whoever shows just one, or nil.
+func (r FieldErrors) First() *message.Message {
 	for _, field := range fieldOrder {
 		if m, ok := r[field]; ok {
 			return m
@@ -132,16 +131,18 @@ func (r FieldErrors) Error() string {
 	for _, m := range r {
 		return m // field not in fieldOrder
 	}
-	return ""
+	return nil
 }
+
+func (r FieldErrors) Error() string { return r.First().Error() }
 
 var (
 	// ErrNotFound is a person who isn't registered.
-	ErrNotFound = errors.New("usuário não encontrado")
+	ErrNotFound = msgUserNotFound.New()
 	// ErrInvalidLink is a link that expired, was already used, was replaced by
 	// another or was made up: for whoever opens it, the way out is the same, ask
 	// for another.
-	ErrInvalidLink = errors.New("link vencido ou já usado: peça outro ao administrador")
+	ErrInvalidLink = msgInviteInvalid.New()
 )
 
 var usernameFormat = regexp.MustCompile(`^[a-z0-9._-]+$`)
@@ -150,13 +151,13 @@ var usernameFormat = regexp.MustCompile(`^[a-z0-9._-]+$`)
 // "-", up to MaxUsernameLen characters.
 func ValidateUsername(u string) error {
 	if u == "" {
-		return ValidationError("usuário vazio")
+		return ValidationError{msgUsernameEmpty.New()}
 	}
 	if len(u) > MaxUsernameLen {
-		return ValidationError(fmt.Sprintf("usuário com mais de %d caracteres", MaxUsernameLen))
+		return ValidationError{msgUsernameTooLong.With(message.Params{"max": MaxUsernameLen})}
 	}
 	if !usernameFormat.MatchString(u) {
-		return ValidationError("usuário só aceita letras minúsculas, números, ponto, _ e -")
+		return ValidationError{msgUsernameFormat.New()}
 	}
 	return nil
 }
@@ -166,11 +167,11 @@ func ValidateName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	switch {
 	case name == "":
-		return "", ValidationError("nome vazio")
+		return "", ValidationError{msgNameEmpty.New()}
 	case utf8.RuneCountInString(name) > MaxNameLen:
-		return "", ValidationError(fmt.Sprintf("nome com mais de %d caracteres", MaxNameLen))
+		return "", ValidationError{msgNameTooLong.With(message.Params{"max": MaxNameLen})}
 	case strings.IndexFunc(name, unicode.IsControl) >= 0:
-		return "", ValidationError("nome com caractere de controle")
+		return "", ValidationError{msgNameControlChar.New()}
 	}
 	return name, nil
 }
@@ -184,10 +185,10 @@ func ValidateEmail(email string) (string, error) {
 	case email == "":
 		return "", nil
 	case len(email) > MaxEmailLen:
-		return "", ValidationError(fmt.Sprintf("e-mail com mais de %d caracteres", MaxEmailLen))
+		return "", ValidationError{msgEmailTooLong.With(message.Params{"max": MaxEmailLen})}
 	}
 	if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
-		return "", ValidationError("e-mail inválido: escreva só o endereço, como fulano@exemplo.com")
+		return "", ValidationError{MsgEmailInvalid.New()}
 	}
 	return email, nil
 }
@@ -217,9 +218,9 @@ func ValidatePassword(password string) error {
 	n := utf8.RuneCountInString(password)
 	switch {
 	case n < MinPasswordLen:
-		return ValidationError(fmt.Sprintf("a senha precisa de pelo menos %d caracteres", MinPasswordLen))
+		return ValidationError{msgPassTooShort.With(message.Params{"min": MinPasswordLen})}
 	case n > MaxPasswordLen:
-		return ValidationError(fmt.Sprintf("a senha passa de %d caracteres", MaxPasswordLen))
+		return ValidationError{msgPassTooLong.With(message.Params{"max": MaxPasswordLen})}
 	}
 	return nil
 }
@@ -242,7 +243,7 @@ type Registry struct {
 	unreadable error
 	// warnings are the problems of the file entries (see warningsOf), redone on
 	// every change: fixing it on screen removes the warning without a restart.
-	warnings []string
+	warnings []*message.Message
 
 	// now is the links' clock. Tests swap it to expire a link without
 	// waiting.
@@ -257,7 +258,7 @@ type Registry struct {
 // recording must not stop because of it: the error comes back, and the
 // registry comes empty and refuses to write. Only the owner logs in until the
 // file is fixed.
-func Open(path, owner string) (c *Registry, warnings []string, err error) {
+func Open(path, owner string) (c *Registry, warnings []*message.Message, err error) {
 	c = &Registry{path: path, avatarDir: filepath.Join(filepath.Dir(path), "avatars"),
 		owner: owner, now: time.Now}
 	b, err := os.ReadFile(path)
@@ -279,19 +280,19 @@ func Open(path, owner string) (c *Registry, warnings []string, err error) {
 // warningsOf lists what isn't valid in the file entries, which only editing
 // by hand can write: an ignored entry, an unreadable e-mail and a repeated
 // one.
-func (c *Registry) warningsOf(data *FileData) (warnings []string) {
+func (c *Registry) warningsOf(data *FileData) (warnings []*message.Message) {
 	seen := map[string]bool{}
 	var withEmail []User // the ones with a valid e-mail so far, without repeats
 	for i, u := range data.Users {
-		if reason := c.ignoreReason(u, seen); reason != "" {
-			warnings = append(warnings, fmt.Sprintf("usuário #%d (%q) ignorado: %s", i, u.Username, reason))
+		if reason := c.ignoreReason(u, seen); reason != nil {
+			warnings = append(warnings, msgEntryIgnored.With(message.Params{"position": i, "username": u.Username, "reason": reason}))
 		}
 		seen[u.Username] = true
 		if u.Email == "" {
 			continue
 		}
 		if u.ValidEmail() == "" {
-			warnings = append(warnings, fmt.Sprintf("usuário %q: e-mail %q ignorado, a pessoa fica sem e-mail", u.Username, u.Email))
+			warnings = append(warnings, msgEntryEmail.With(message.Params{"username": u.Username, "email": u.Email}))
 			continue
 		}
 		// EqualFold, as in FindByEmail and emailInUse: with ToLower, a pair only
@@ -299,8 +300,8 @@ func (c *Registry) warningsOf(data *FileData) (warnings []string) {
 		// warning.
 		i := slices.IndexFunc(withEmail, func(o User) bool { return strings.EqualFold(o.Email, u.Email) })
 		if i >= 0 {
-			warnings = append(warnings, fmt.Sprintf("usuário %q: o e-mail %q é o mesmo de %q, e nenhum dos dois entra pelo e-mail",
-				u.Username, u.Email, withEmail[i].Username))
+			warnings = append(warnings, msgEntryEmailTwice.With(message.Params{
+				"username": u.Username, "email": u.Email, "other": withEmail[i].Username}))
 			continue
 		}
 		withEmail = append(withEmail, u)
@@ -309,7 +310,7 @@ func (c *Registry) warningsOf(data *FileData) (warnings []string) {
 }
 
 // Warnings lists what isn't valid in the file entries now (see warningsOf).
-func (c *Registry) Warnings() []string {
+func (c *Registry) Warnings() []*message.Message {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return slices.Clone(c.warnings)
@@ -320,20 +321,21 @@ func (c *Registry) Unreadable() error {
 	return c.unreadable // only Open writes it
 }
 
-// ignoreReason says why the entry isn't valid, or "" if it is. seen are the
+// ignoreReason says why the entry isn't valid, or nil if it is. seen are the
 // logins of the previous entries: on a repeat, the first one wins.
-func (c *Registry) ignoreReason(u User, seen map[string]bool) string {
-	switch {
-	case ValidateUsername(u.Username) != nil:
-		return ValidateUsername(u.Username).Error()
-	case u.Username == c.owner:
-		return "é o mesmo usuário do dono, no dwnvr.yaml"
-	case seen[u.Username]:
-		return "repetido; vale a primeira entrada"
-	case !u.Role.valid():
-		return fmt.Sprintf("papel %q desconhecido", u.Role)
+func (c *Registry) ignoreReason(u User, seen map[string]bool) *message.Message {
+	if err := ValidateUsername(u.Username); err != nil {
+		return message.From(err)
 	}
-	return ""
+	switch {
+	case u.Username == c.owner:
+		return msgEntryOfOwner.New()
+	case seen[u.Username]:
+		return msgEntryRepeated.New()
+	case !u.Role.valid():
+		return msgEntryRole.With(message.Params{"role": u.Role})
+	}
+	return nil
 }
 
 // Find looks the person up by login. The owner isn't here: they come from
@@ -374,7 +376,7 @@ func (c *Registry) FindByEmail(email string) (User, bool) {
 func (c *Registry) indexOf(data *FileData, username string) int {
 	seen := map[string]bool{}
 	for i, u := range data.Users {
-		if c.ignoreReason(u, seen) == "" && u.Username == username {
+		if c.ignoreReason(u, seen) == nil && u.Username == username {
 			return i
 		}
 		seen[u.Username] = true
@@ -390,7 +392,7 @@ func (c *Registry) List() []User {
 	list := []User{}
 	seen := map[string]bool{}
 	for _, u := range c.data.Users {
-		if c.ignoreReason(u, seen) == "" {
+		if c.ignoreReason(u, seen) == nil {
 			list = append(list, u)
 		}
 		seen[u.Username] = true

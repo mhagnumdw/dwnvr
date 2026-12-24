@@ -27,7 +27,7 @@ func (s *Server) liveProxy() http.Handler {
 	target, err := url.Parse(s.client.BaseURL)
 	if err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeError(w, http.StatusInternalServerError, "URL do go2rtc inválida")
+			writeError(w, http.StatusInternalServerError, msgGo2rtcURLInvalid.New())
 		})
 	}
 
@@ -48,7 +48,7 @@ func (s *Server) liveProxy() http.Handler {
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			s.log.Warn("go2rtc proxy failed", "path", r.URL.Path, "err", err)
-			writeError(w, http.StatusBadGateway, "go2rtc indisponível")
+			writeError(w, http.StatusBadGateway, msgGo2rtcUnavailable.New())
 		},
 	}
 	return proxy

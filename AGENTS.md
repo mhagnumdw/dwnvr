@@ -143,8 +143,12 @@ reactive, responsive UI that works well on mobile and desktop (browser).
   (the type refuses one without the other), with the English in the
   [glossary](docs/TODO/v1.0.0/glossario.md)'s terms. A number or a date goes
   through `lib/format.ts` or an `Intl` with the `language` of
-  `lib/i18n/language.ts`, never a fixed `'pt-BR'`. The messages that come from
-  the server are still in Portuguese (Stage 5 of the 1.0.0 plan).
+  `lib/i18n/language.ts`, never a fixed `'pt-BR'`.
+- What the server says to the screen is a message with a code: defined in the
+  `messages.go` of the package, with the text in en-US, and translated in the
+  `server` section of the catalogs. Never a loose sentence in `writeError`, nor
+  the `error` of a response straight on the screen: read it with
+  `lib/server-text.ts`.
 - A UI icon is `<Icon name="…" size={…} />`, and its drawing lives in
   `web/src/lib/uiIcons.ts`. A new icon goes there, in a 24×24 viewBox. No
   inline `<svg>` in a screen and no character (⋮ ✕ ▶) in place of an icon: the
@@ -194,6 +198,7 @@ the file.
 | file in `web/src/{lib,routes,components,vendor}` | §Structure of `web/README.md` |
 | route in `internal/api/server.go`, including entering/leaving `requireAuth` | `docs/api.md` · `web/src/lib/api.ts` (JSON types at the end; `api` for JSON, `mediaURL` for a built URL) |
 | format of a JSON response or error | the screen in `web/src/routes/` |
+| message in a `messages.go` (new, renamed, another parameter) | the `server` section of `web/src/lib/i18n/pt-BR.ts` and `en-US.ts`, same code and same parameters (`TestEveryMessageIsTranslated` checks it) · the examples in `docs/api.md` and `docs/configuration.md` that quote it |
 | new `.go` in `internal/api/` | the §Project structure tree in `README.md` |
 | field in `internal/config/config.go` | `dwnvr.example.yaml` (with a comment) · `docs/configuration.md` · §Configuration of `README.md` |
 | default in `config.defaults()` | the number is repeated by hand in `dwnvr.example.yaml` · `docs/configuration.md` · `web/src/routes/Cameras.svelte` (`audio`, `quotaMB`, `segmentSeconds`, `maxDays`, and in the `padrao` fallback: `detect`, `detectMethod`, `detectSensitivity`) |

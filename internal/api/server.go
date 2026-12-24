@@ -19,6 +19,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/email"
 	"github.com/mhagnumdw/dwnvr/internal/go2rtc"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/ratelimit"
 	"github.com/mhagnumdw/dwnvr/internal/recorder"
 	"github.com/mhagnumdw/dwnvr/internal/retention"
@@ -345,7 +346,7 @@ func (s *Server) viewerCameras(w http.ResponseWriter) {
 func (s *Server) handleRestartGo2rtc(w http.ResponseWriter, r *http.Request) {
 	if err := s.client.Restart(r.Context()); err != nil {
 		s.log.Error("restarting go2rtc", "err", err)
-		writeError(w, http.StatusBadGateway, "o go2rtc não aceitou reiniciar: "+err.Error())
+		writeError(w, http.StatusBadGateway, msgRestartRefused.With(message.Params{"reason": message.From(err)}))
 		return
 	}
 	s.log.Info("go2rtc restarted from the interface")
@@ -363,6 +364,14 @@ func (s *Server) handleResetReconnects(w http.ResponseWriter, r *http.Request) {
 // handleVersion says which code is running.
 func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, buildinfo.Get())
+}
+
+// failingNotifier is a notifier of the alert whose last sends failed, with the
+// error of the most recent one.
+type failingNotifier struct {
+	Name  string    `json:"name"`
+	Since time.Time `json:"since"`
+	*message.Message
 }
 
 // handleHealth feeds the diagnostics screen.
@@ -437,12 +446,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 				"since":        d.Since, "lastAt": d.Last,
 			}
 		}
-		var failing []map[string]any
+		var failing []failingNotifier
 		for _, m := range c.NotifierStates() {
 			if !m.FailingSince.IsZero() {
-				failing = append(failing, map[string]any{
-					"name": m.Name, "since": m.FailingSince, "error": m.Err,
-				})
+				failing = append(failing, failingNotifier{m.Name, m.FailingSince, m.Err})
 			}
 		}
 		if len(failing) > 0 {
@@ -492,8 +499,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	// The smtp section with a problem becomes a Warning on the screen, and not
 	// only a log line: email stays disabled until someone fixes dwnvr.yaml and
 	// restarts.
-	if s.cfg.SMTP.Problem != "" {
-		resp["smtp"] = map[string]any{"error": s.cfg.SMTP.Problem}
+	if s.cfg.SMTP.Problem != nil {
+		resp["smtp"] = s.cfg.SMTP.Problem
 	}
 
 	// users.json edited by hand with a problem too: the ignored entry does
@@ -558,17 +565,19 @@ func writeJSON(w http.ResponseWriter, v any) {
 	}
 }
 
-func writeError(w http.ResponseWriter, code int, msg string) {
+// writeError answers with the message: the text in English, its code and its
+// parameters (see package message).
+func writeError(w http.ResponseWriter, status int, m *message.Message) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(m)
 }
 
 // fail logs the real error and returns a generic message: filesystem detail
 // must not leak to the browser.
-func (s *Server) fail(w http.ResponseWriter, what string, err error) {
-	s.log.Error(what, "err", err)
-	writeError(w, http.StatusInternalServerError, what)
+func (s *Server) fail(w http.ResponseWriter, what message.Kind, err error) {
+	s.log.Error(what.Text, "err", err)
+	writeError(w, http.StatusInternalServerError, what.New())
 }
 
 type statusWriter struct {

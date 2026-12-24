@@ -10,6 +10,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/alert"
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/email"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
@@ -23,9 +24,9 @@ func (s *Server) noEmail(w http.ResponseWriter) bool {
 	if s.sending != nil {
 		return false
 	}
-	msg := "o e-mail está desligado: configure a seção smtp do dwnvr.yaml (ver docs/configuration.md)"
-	if s.cfg.SMTP.Problem != "" {
-		msg = "o e-mail está desligado: " + s.cfg.SMTP.Problem
+	msg := msgEmailNotSet.New()
+	if s.cfg.SMTP.Problem != nil {
+		msg = msgEmailOff.With(message.Params{"reason": s.cfg.SMTP.Problem})
 	}
 	writeError(w, http.StatusConflict, msg)
 	return true
@@ -80,7 +81,7 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 	}
 	to, err := users.ValidateEmail(req.To)
 	if err != nil || to == "" {
-		writeError(w, http.StatusBadRequest, "e-mail inválido: escreva só o endereço, como fulano@exemplo.com")
+		writeError(w, http.StatusBadRequest, users.MsgEmailInvalid.New())
 		return
 	}
 	m := email.Message{
@@ -91,7 +92,7 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.sending.Send(r.Context(), m); err != nil {
 		s.log.Warn("the test email did not go", "by", personOf(r).Username, "err", err)
-		writeError(w, http.StatusBadGateway, "o e-mail não foi: "+err.Error())
+		writeError(w, http.StatusBadGateway, msgEmailDidNotGo.With(message.Params{"reason": message.From(err)}))
 		return
 	}
 	s.log.Info("test email sent", "by", personOf(r).Username)
@@ -99,23 +100,23 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 }
 
 // smtpInfo is the smtp section as Diagnostics shows it: without the login and
-// without the password. Error is the reason email is disabled, when there is
-// one.
+// without the password. The message is the reason email is disabled, when there
+// is one.
 type smtpInfo struct {
 	Host     string `json:"host,omitempty"`
 	Port     int    `json:"port,omitempty"`
 	Security string `json:"security,omitempty"`
 	From     string `json:"from,omitempty"`
-	Error    string `json:"error,omitempty"`
+	*message.Message
 }
 
 // smtpInDiagnostics is nil without the smtp section: whoever does not configure
 // it does not see the card.
 func smtpInDiagnostics(c config.SMTP) *smtpInfo {
-	if c.Host == "" && c.Problem == "" {
+	if c.Host == "" && c.Problem == nil {
 		return nil
 	}
-	return &smtpInfo{Host: c.Host, Port: c.Port, Security: c.Security, From: c.From, Error: c.Problem}
+	return &smtpInfo{Host: c.Host, Port: c.Port, Security: c.Security, From: c.From, Message: c.Problem}
 }
 
 // emailAlert is the "Where it goes" of the Alert tab: the list that receives,
@@ -124,11 +125,11 @@ func smtpInDiagnostics(c config.SMTP) *smtpInfo {
 // section was rejected. Only the admin receives it, because it carries the
 // addresses.
 type emailAlert struct {
-	To           []string   `json:"to,omitempty"`
-	FailingSince *time.Time `json:"failingSince,omitempty"`
-	Error        string     `json:"error,omitempty"`
-	Missing      []string   `json:"missing,omitempty"`
-	SMTPError    string     `json:"smtpError,omitempty"`
+	To           []string         `json:"to,omitempty"`
+	FailingSince *time.Time       `json:"failingSince,omitempty"`
+	Missing      []string         `json:"missing,omitempty"`
+	SMTPError    *message.Message `json:"smtpError,omitempty"`
+	*message.Message
 }
 
 func (s *Server) emailAlert() emailAlert {
@@ -140,7 +141,7 @@ func (s *Server) emailAlert() emailAlert {
 	if c := s.mgr.Alerts(); c != nil {
 		for _, m := range c.NotifierStates() {
 			if m.Name == alert.NotifierEmail && !m.FailingSince.IsZero() {
-				a.FailingSince, a.Error = &m.FailingSince, m.Err
+				a.FailingSince, a.Message = &m.FailingSince, m.Err
 			}
 		}
 	}

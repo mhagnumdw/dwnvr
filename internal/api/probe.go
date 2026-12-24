@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/go2rtc"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // probeTTL is how long a probe is valid. Short because the answer can change
@@ -63,19 +64,19 @@ func (c *probeCache) put(name, sourceURL string, p go2rtc.AudioProbe) {
 func (s *Server) handleProbeStream(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("src")
 	if name == "" {
-		writeError(w, http.StatusBadRequest, "faltou o parâmetro src")
+		writeError(w, http.StatusBadRequest, msgParamMissing.With(message.Params{"name": "src"}))
 		return
 	}
 
 	streams, err := s.client.Streams(r.Context())
 	if err != nil {
 		s.log.Error("listing go2rtc streams", "err", err)
-		writeError(w, http.StatusBadGateway, "o go2rtc não respondeu")
+		writeError(w, http.StatusBadGateway, msgGo2rtcNoAnswer.New())
 		return
 	}
 	st, ok := streams[name]
 	if !ok {
-		writeError(w, http.StatusNotFound, "o go2rtc não tem nenhum stream com esse nome")
+		writeError(w, http.StatusNotFound, msgStreamUnknown.New())
 		return
 	}
 

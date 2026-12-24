@@ -484,7 +484,7 @@ func TestRegistryWithProblemBecomesWarning(t *testing.T) {
 	_, resp = requestAs(t, s, "admin", http.MethodGet, "/api/health", nil)
 	usersInfo, _ := resp["users"].(map[string]any)
 	warnings, _ := usersInfo["warnings"].([]any)
-	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), `o mesmo de "maria"`) || usersInfo["error"] != nil {
+	if len(warnings) != 1 || warnings[0].(map[string]any)["code"] != "userEntryEmailTwice" || usersInfo["error"] != nil {
 		t.Errorf("users %v", resp["users"])
 	}
 

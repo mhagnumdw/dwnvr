@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Without SMTP, someone logging in for the first time comes in through a
@@ -46,40 +48,41 @@ func tokenHash(token string) string {
 // shows each error under its own.
 func (c *Registry) newUserErrors(a *FileData, username, name, email string) FieldErrors {
 	r := FieldErrors{}
+	err := ValidateUsername(username)
 	switch {
-	case ValidateUsername(username) != nil:
-		r[FieldUsername] = ValidateUsername(username).Error()
+	case err != nil:
+		r[FieldUsername] = message.From(err)
 	case username == c.owner:
-		r[FieldUsername] = "este é o usuário do dono, no dwnvr.yaml"
+		r[FieldUsername] = msgUsernameOfOwner.New()
 	// Any entry with the same login, even one ignored as invalid: the new one
 	// would come after it and be the ignored one.
 	case slices.ContainsFunc(a.Users, func(o User) bool { return o.Username == username }):
-		r[FieldUsername] = "já existe alguém com este usuário"
+		r[FieldUsername] = msgUsernameTaken.New()
 	}
 	if _, err := ValidateName(name); err != nil {
-		r[FieldName] = err.Error()
+		r[FieldName] = message.From(err)
 	}
 	// Nobody to except: the new person has no record yet. Excepting the
 	// proposed login would let through the e-mail of whoever already has that
 	// login.
-	if m := emailRejection(a, email, ""); m != "" {
+	if m := emailRejection(a, email, ""); m != nil {
 		r[FieldEmail] = m
 	}
 	return r
 }
 
 // emailRejection is the rule for the e-mail of the person except, which is
-// or will be theirs: the rejection message, or "" if the e-mail is valid.
+// or will be theirs: the rejection message, or nil if the e-mail is valid.
 // Empty is valid.
-func emailRejection(a *FileData, email, except string) string {
+func emailRejection(a *FileData, email, except string) *message.Message {
 	email, err := ValidateEmail(email)
 	switch {
 	case err != nil:
-		return err.Error()
+		return message.From(err)
 	case email != "" && emailInUse(a, email, except):
-		return "já existe alguém com este e-mail"
+		return msgEmailTaken.New()
 	}
-	return ""
+	return nil
 }
 
 // CheckNew says what Create would reject with this data, without writing
@@ -108,7 +111,7 @@ func (c *Registry) CheckEmail(username, email string) (FieldErrors, error) {
 		return nil, ErrNotFound
 	}
 	r := FieldErrors{}
-	if m := emailRejection(&c.data, email, username); m != "" {
+	if m := emailRejection(&c.data, email, username); m != nil {
 		r[FieldEmail] = m
 	}
 	return r, nil
@@ -151,7 +154,7 @@ func (c *Registry) SetEmail(username, email string) (User, error) {
 		if i < 0 {
 			return ErrNotFound
 		}
-		if m := emailRejection(a, email, username); m != "" {
+		if m := emailRejection(a, email, username); m != nil {
 			return FieldErrors{FieldEmail: m}
 		}
 		a.Users[i].Email = email
@@ -215,7 +218,7 @@ func (c *Registry) byToken(a *FileData, token string) int {
 	now := c.now()
 	seen := map[string]bool{}
 	for i, u := range a.Users {
-		valid := c.ignoreReason(u, seen) == ""
+		valid := c.ignoreReason(u, seen) == nil
 		seen[u.Username] = true
 		if !valid || u.Link == nil || !now.Before(u.Link.ExpiresAt) {
 			continue

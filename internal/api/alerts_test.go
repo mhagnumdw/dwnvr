@@ -11,6 +11,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/detect"
 	"github.com/mhagnumdw/dwnvr/internal/go2rtc"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/recorder"
 )
 
@@ -144,7 +145,7 @@ func TestFailingNotifierInHealth(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(notifiers) != 1 || notifiers[0].Failures != 1 || notifiers[0].Sent != 0 || notifiers[0].Last == nil ||
-		notifiers[0].Error != alerts.Failing[0].Error {
+		notifiers[0].Text != alerts.Failing[0].Error {
 		t.Errorf("alerts in diagnostics: %+v", notifiers)
 	}
 
@@ -166,9 +167,9 @@ func TestEmailAlertInCameras(t *testing.T) {
 		t.Errorf("alertEmail without the notifier: %s", got)
 	}
 
-	s.cfg.SMTP = config.SMTP{Host: "smtp.exemplo.com", Problem: "smtp.from vazio"}
+	s.cfg.SMTP = config.SMTP{Host: "smtp.exemplo.com", Problem: message.Plain("smtp.from empty")}
 	s.cfg.Alerts.Email.To = []string{"fulano@exemplo.com"}
-	if got := alertEmailOf(t, s); got != `{"missing":["smtp"],"smtpError":"smtp.from vazio"}` {
+	if got := alertEmailOf(t, s); got != `{"missing":["smtp"],"smtpError":{"error":"smtp.from empty"}}` {
 		t.Errorf("alertEmail with the smtp rejected: %s", got)
 	}
 
