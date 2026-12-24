@@ -1321,13 +1321,13 @@ const ptBR = {
     unanalyzed: (n: number) => `das ${n} não analisadas:`,
     noVideo: 'sem vídeo inteiro para mandar, logo depois de conectar',
     corrupted: 'vídeo corrompido vindo da câmera',
-    detectorSilent: 'o detector não respondeu',
+    detectorSilent: 'o detector de objetos não respondeu',
     noMarks: 'nenhuma marca de movimento desde que o dwnvr subiu',
 
     detectionColumns: {
       inferences: 'olhadas',
       inferencesHelp:
-        'Marcas de movimento desta câmera que o detector olhou, desde que o dwnvr subiu.',
+        'Marcas de movimento desta câmera que o detector de objetos olhou, desde que o dwnvr subiu.',
       object: 'com objeto',
       objectHelp: 'Destas, quantas viraram marca de pessoa, veículo ou animal na timeline.',
       hitRate: 'acerto',
@@ -1335,22 +1335,22 @@ const ptBR = {
         'A fatia das olhadas que achou algo. Perto de 100% costuma ser cena parada com objeto fixo no quadro, e não qualidade.',
       dropped: 'descartadas',
       droppedHelp:
-        'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
+        'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector de objetos nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
       lost: 'perdidas',
       lostHelp:
-        'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector que não respondeu.',
+        'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector de objetos que não respondeu.',
       queue: 'na fila',
       queueHelp: (n: number) =>
-        `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector está processando agora - essa marca já saiu da fila.`,
+        `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector de objetos está processando agora - essa marca já saiu da fila.`,
     },
     turnOn: 'ligar',
-    busyHint: 'o detector está processando uma imagem desta câmera agora',
+    busyHint: 'o detector de objetos está processando uma imagem desta câmera agora',
     slotsTaken: (taken: number, total: number) => `${taken} de ${total} lugares ocupados`,
     detectionOff: 'detecção de movimento desligada',
     slotFree: 'lugar livre',
     slotWaiting: 'esperando a vez',
     slotsFull: 'lugares cheios: a próxima é descartada',
-    processing: 'imagem sendo processada pelo detector',
+    processing: 'imagem sendo processada pelo detector de objetos',
 
     thisBrowser: 'Este navegador',
     thisServer: 'Este servidor',
