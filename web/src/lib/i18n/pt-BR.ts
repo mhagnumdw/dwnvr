@@ -660,6 +660,489 @@ const ptBR = {
     recordingsGone:
       'Tudo o que essa câmera gravou sai do disco, e não há como desfazer. A câmera continua cadastrada e volta a gravar em seguida - a gravação fica interrompida por alguns segundos.',
   },
+
+  // The errors the screen words itself. The ones the server explains come in
+  // its own text.
+  api: {
+    sessionExpired: 'sessão expirada',
+    httpStatus: (status: number) => `o servidor respondeu ${status}`,
+    wrongLogin: 'usuário ou senha inválidos',
+  },
+
+  // How an alert goes out, as it reads in a sentence: "Alertas por e-mail".
+  alertNotifiers: {
+    email: 'por e-mail',
+    other: (name: string) => `por ${name}`,
+  },
+
+  // The notices of Diagnostics and of the header bell (lib/notices.ts). `since`
+  // comes ready from the `since` below, and empty when the instant is unknown.
+  notices: {
+    since: (when: string, ago: string) => `desde ${when} (${ago})`,
+    diskBelowMin: (min: string, since: string, free: string) =>
+      `Disco abaixo do mínimo livre (${min})${since && ` ${since}`}: restam ${free}. A retenção está apagando gravações antigas de todas as câmeras.`,
+    notRecording: (name: string, since: string, error: string) =>
+      `${name} NÃO ESTÁ GRAVANDO ${since || 'e não gravou nada desde que o dwnvr subiu'}${error && `: ${error}`}`,
+    disconnected: (name: string, since: string, error: string | undefined) =>
+      `${name} desconectada${since && ` ${since}`}: ${error ?? 'motivo desconhecido'}`,
+    transcoding: (name: string) =>
+      `${name} usa uma fonte ffmpeg no go2rtc, ou seja, há transcodificação consumindo CPU.`,
+    noAudioTrack: (name: string, audio: string) =>
+      `${name} está configurada com áudio ${audio}, mas o stream não entrega trilha de áudio.`,
+    // The reconnection notice, in parts: how many and since when, then the
+    // recent count and the last one.
+    reconnectedTotal: (name: string, n: number) => `${name} já reconectou ${n} vezes.`,
+    reconnected: (name: string, n: number, origin: string, between: string) =>
+      `${name} reconectou ${n} vezes ${origin} (${between})`,
+    sinceStart: 'desde que o dwnvr subiu',
+    sinceInstant: (when: string) => `desde ${when}`,
+    perHour: (rate: string) => `~${rate} por hora`,
+    inLastHours: (n: number, hours: number) => `, ${n} nas últimas ${hours}h`,
+    lastAt: (time: string) => `, a última às ${time}`,
+    lastOn: (day: string, time: string) => `, a última em ${day} às ${time}`,
+    go2rtcDown: (since: string, error: string) => `go2rtc inacessível ${since}: ${error}`,
+    detectorDown: (since: string, error: string) =>
+      `Detector de objetos inacessível ${since}: ${error}. As câmeras seguem gravando e marcando movimento, mas nenhuma marca de objeto é criada enquanto isso.`,
+    emailOff: (error: string) =>
+      `E-mail desligado: ${error}. Corrija o dwnvr.yaml e reinicie o dwnvr.`,
+    usersUnreadable: (error: string) =>
+      `Cadastro de usuários ilegível: ${error}. Só o dono do dwnvr.yaml entra até o arquivo ser corrigido e o dwnvr reiniciado.`,
+    usersWarning: (warning: string) =>
+      `Cadastro de usuários: ${warning}. Corrija o users.json e reinicie o dwnvr.`,
+    alertsWarning: (warning: string) =>
+      `Alertas por e-mail: ${warning}. Corrija o dwnvr.yaml e reinicie o dwnvr.`,
+    alertsFailing: (notifier: string, since: string, error: string) =>
+      `Alertas ${notifier} falhando ${since}: ${error}. As detecções seguem gravadas, mas ninguém está sendo avisado.`,
+    // The dropped alerts: what happened, why and where they are.
+    dropped: (what: string, reason: string, where: string) => `${what}: ${reason}. ${where}`,
+    droppedOne: (when: string) => `1 alerta não foi enviado, às ${when}`,
+    droppedMany: (n: number, since: string, last: string) =>
+      `${n} alertas não foram enviados ${since}, o último às ${last}`,
+    overLimit: (n: number, limit: number) =>
+      `${n === 1 ? 'passou' : 'passaram'} do teto de ${limit} por hora`,
+    queueFull: 'a fila de envio encheu',
+    overLimitAndQueueFull: (over: number, limit: number, full: number) =>
+      `${over} ${over === 1 ? 'passou' : 'passaram'} do teto de ${limit} por hora, e ${full} não ${full === 1 ? 'coube' : 'couberam'} na fila de envio`,
+    droppedWhere: (n: number) =>
+      `${n === 1 ? 'Ele está gravado' : 'Eles estão gravados'} em Detecções, no filtro só alertas.`,
+  },
+
+  // The line below Cameras and Diagnostics: how fresh the numbers are.
+  healthFooter: {
+    noAnswer: (since: string) => `Sem resposta do servidor desde ${since}`,
+    dataFrom: (when: string) => `os dados na tela são de ${when}`,
+    retrying: (seconds: number) => `tentando de novo a cada ${seconds}s`,
+    updated: (seconds: number) => `Atualizado a cada ${seconds}s`,
+    lastRead: (when: string) => `última leitura às ${when}`,
+  },
+
+  // The Diagnostics cards, "Este navegador" and "Este servidor".
+  diagnosticsCard: {
+    copy: 'copiar',
+    copied: 'copiado',
+    copyFailed: 'não deu para copiar',
+  },
+
+  // The "Este navegador" card (lib/browser.ts).
+  browserInfo: {
+    yes: 'sim',
+    no: 'não',
+    unknown: 'desconhecido',
+    identity: 'Identidade',
+    browser: 'navegador',
+    system: 'sistema',
+    device: 'aparelho',
+    noModelHttp: 'indisponível (http)',
+    noModel: 'o navegador não informa',
+    runningIn: 'rodando em',
+    webview: 'WebView de outro app',
+    installed: 'app instalado (PWA)',
+    browserTab: 'aba do navegador',
+    screen: 'Tela',
+    pageArea: 'área da página',
+    visibleArea: 'área visível',
+    pixelDensity: 'densidade de pixels',
+    orientation: 'orientação',
+    textScale: 'escala do texto',
+    touch: 'toque',
+    systemTheme: 'tema do sistema',
+    light: 'claro',
+    dark: 'escuro',
+    animations: 'animações',
+    reduced: 'reduzidas',
+    video: 'Vídeo',
+    environment: 'Ambiente',
+    secure: 'endereço seguro (https)',
+    localStorage: 'armazenamento local',
+    blocked: 'bloqueado',
+    timezone: 'fuso',
+    language: 'idioma',
+    memory: 'memória',
+    cores: 'núcleos',
+    network: 'rede',
+    saveData: ', economia de dados',
+    clock: 'relógio do aparelho',
+    clockSame: 'igual ao do servidor',
+    clockAhead: (by: string) => `${by} adiantado`,
+    clockBehind: (by: string) => `${by} atrasado`,
+  },
+
+  // The "Este servidor" card (lib/server-diagnostics.ts).
+  serverInfo: {
+    machine: 'Máquina',
+    board: 'placa',
+    processor: 'processador',
+    kernel: 'kernel',
+    cores: 'núcleos',
+    allowedCores: (n: string) => ` (o container pode usar ${n})`,
+    load: 'carga (1, 5, 15 min)',
+    temperature: 'temperatura',
+    temperatureOf: (sensor: string) => `temperatura (${sensor})`,
+    cpuFrequency: 'frequência da CPU',
+    governor: 'política de frequência',
+    // An amount out of its total: "300 MB de 1 GB".
+    of: (part: string, whole: string) => `${part} de ${whole}`,
+    process: 'Processo do dwnvr',
+    cpu: 'CPU',
+    cpuUsage: (percent: string, when: string) => `${percent}% da máquina (${when})`,
+    cpuLast: (time: string) => `últimos ${time}`,
+    cpuAverage: 'média desde que subiu',
+    processMemory: 'memória',
+    ofLimit: (used: string, limit: string) => `${used} de ${limit} do limite`,
+    goroutines: 'goroutines',
+    openFiles: 'arquivos abertos',
+    userAndGroup: 'usuário e grupo',
+    binary: 'binário',
+    memory: 'Memória',
+    availableMemory: 'memória disponível',
+    swapUsed: 'swap usada',
+    swap: 'swap',
+    noSwap: 'nenhuma',
+    containerLimit: 'limite do container',
+    oomKills: 'processos encerrados por falta de memória (OOM kill)',
+    oomKillsSinceBoot: (n: number) => `${n || 'nenhum'} desde que a máquina ligou`,
+    pressure: 'Pressão (último minuto)',
+    waiting: {
+      cpu: 'esperando CPU',
+      memory: 'esperando memória',
+      io: 'esperando disco',
+    },
+    ofTheTime: (percent: string) => `${percent}% do tempo`,
+    storage: 'Armazenamento',
+    path: 'caminho',
+    fileSystem: 'sistema de arquivos',
+    device: 'dispositivo',
+    mountedAs: 'montado como',
+    readOnly: 'SOMENTE LEITURA',
+    readWrite: 'leitura e escrita',
+    writeTest: 'teste de escrita',
+    writeOk: (ms: string) => `ok em ${ms} ms`,
+    writeFailed: 'falhou',
+    responds: 'responde',
+    respondsIn: (ms: string) => `sim, em ${ms} ms`,
+    noResponse: (error: string) => `não: ${error}`,
+    version: 'versão',
+    address: 'endereço',
+    detector: 'Detector de objetos',
+    model: 'modelo',
+    modelInput: (model: string, size: string) => `${model}, entrada ${size}`,
+    threads: 'threads',
+    email: 'E-mail',
+    status: 'situação',
+    emailOff: (error: string) => `desligado: ${error}`,
+    server: 'servidor',
+    security: 'segurança',
+    directTls: 'TLS direto',
+    noTls: 'sem TLS',
+    sender: 'remetente',
+    alerts: (notifier: string) => `Alertas ${notifier}`,
+    sent: 'enviados',
+    failures: 'falhas',
+    lastSend: 'último envio',
+    noneYet: 'nenhum ainda',
+    sendFailed: (at: string, error: string) => `falhou em ${at}: ${error}`,
+    sendOk: (at: string) => `ok em ${at}`,
+    collectedAt: (when: string) => `Coletado em ${when}`,
+  },
+
+  // The test of the smtp section, inside the "Este servidor" card.
+  emailTest: {
+    title: 'Testar o e-mail',
+    placeholder: 'fulano@exemplo.com',
+    destination: 'para onde vai o e-mail de teste',
+    send: 'enviar',
+    sending: 'enviando…',
+    sent: (to: string) => `Enviado para ${to}. Confira a caixa de entrada e o spam.`,
+  },
+
+  diagnostics: {
+    // The camera table. The label has to fit in one word: `help` says what the
+    // column measures.
+    columns: {
+      camera: 'câmera',
+      cameraHelp:
+        'Nome da câmera. O ponto mostra o estado: verde gravando, vermelho parada ou desconectada. O horário ao lado é o do último segmento gravado.',
+      bitrate: 'taxa',
+      bitrateHelp: 'Taxa de bits que está chegando da câmera agora, medida no fluxo gravado.',
+      disk: 'disco',
+      diskHelp:
+        'Espaço que as gravações desta câmera ocupam hoje, somando todos os dias em disco, e a cota configurada para ela.',
+      retained: 'retido',
+      fit: 'cabem',
+      reconnects: 'reconex.',
+      reconnectsHelp:
+        'Quantas vezes o dwnvr precisou reabrir a conexão desde o início da contagem: a subida do dwnvr, ou o último zerar. Número alto indica enlace instável com a câmera.',
+    },
+    since: (day: string) => `Desde ${day}`,
+    sinceWithGap: (day: string, gap: string) => `Desde ${day}. ${gap} sem gravar.`,
+    sort: 'ordenar',
+    sortBy: (column: string) => `ordenar por ${column}`,
+    notRecording: 'não grava',
+    audio: 'áudio',
+    // Goes between the usage and the quota, each with its own markup.
+    of: 'de',
+    recorded: (time: string) => `${time} grav.`,
+    noData: 'sem dados ainda',
+
+    appUptime: 'dwnvr no ar há',
+    machineUptime: 'máquina há',
+    serverTime: 'horário do servidor',
+    disk: 'Disco',
+    diskFree: (free: string, total: string) => `${free} livres de ${total}`,
+    diskBar:
+      'azul: gravações do dwnvr; amarelo: gravações de câmeras removidas; cinza: outros dados',
+    orphansHint: 'Gravações de câmeras removidas. A retenção não as apaga; apague em Câmeras.',
+    orphans: (size: string) => `câmeras removidas: ${size}`,
+    others: (size: string) => `outros: ${size}`,
+    minFree: (size: string) => `mínimo livre: ${size}`,
+    connected: 'conectadas',
+    totalBitrate: 'taxa somada',
+    perDay: 'por dia',
+
+    notices: 'Avisos',
+    countedSince: (when: string) => `reconexões contadas desde ${when}`,
+    resetHint: 'Zera a contagem de reconexões de todas as câmeras',
+    reset: 'zerar reconexões',
+    resetFailed: (error: string) => `Não foi possível zerar as reconexões: ${error}`,
+    noProblem: 'Nenhum problema detectado.',
+    resetTitle: 'Zerar a contagem de reconexões?',
+    resetConfirm: 'zerar',
+    // Around the column name, in bold.
+    resetExplainBefore: 'Vale para todas as câmeras: a coluna ',
+    resetExplainAfter:
+      ' volta a zero e a contagem recomeça agora. Nenhuma conexão cai. Não tem como desfazer.',
+
+    // Object recognition: the funnel, with what became of each motion mark.
+    recognition: 'Reconhecimento de objetos',
+    sinceStart: (ago: string) => `desde que o dwnvr subiu, há ${ago}`,
+    queueHint: (perCamera: number) =>
+      `marcas esperando a vez agora, e o teto: ${perCamera} por câmera com detecção ligada`,
+    queue: (length: number, cap: number) => `fila ${length}/${cap}`,
+    peakHint: 'o maior tamanho que a fila já teve desde que o dwnvr subiu',
+    peak: (n: number) => `pico ${n}`,
+    funnelHint: 'o que aconteceu com cada marca de movimento',
+    outcomes: {
+      dropped: 'descartada: fila da câmera cheia',
+      inferred: 'olhou, nada novo',
+      object: 'achou objeto',
+      waiting: 'em andamento',
+      waitingHelp:
+        'Marcas que ainda não têm resultado: esperando o melhor quadro (até 3 s), esperando a vez na fila, ou em análise agora. O chip da fila e as bolinhas da tabela contam só as que esperam a vez.',
+      lost: 'não analisadas',
+    },
+    // Each one comes right after its number, in bold.
+    motionMarks: 'marcas de movimento',
+    becameObject: 'viraram objeto na timeline',
+    inferenceBefore: 'analisar leva ',
+    inferenceAfter: ' por marca',
+    queueWait: 'espera de cada marca na fila ',
+    unanalyzed: (n: number) => `das ${n} não analisadas:`,
+    noVideo: 'sem vídeo inteiro para mandar, logo depois de conectar',
+    corrupted: 'vídeo corrompido vindo da câmera',
+    detectorSilent: 'o detector não respondeu',
+    noMarks: 'nenhuma marca de movimento desde que o dwnvr subiu',
+
+    detectionColumns: {
+      inferences: 'olhadas',
+      inferencesHelp:
+        'Marcas de movimento desta câmera que o detector olhou, desde que o dwnvr subiu.',
+      object: 'com objeto',
+      objectHelp: 'Destas, quantas viraram marca de pessoa, veículo ou animal na timeline.',
+      hitRate: 'acerto',
+      hitRateHelp:
+        'A fatia das olhadas que achou algo. Perto de 100% costuma ser cena parada com objeto fixo no quadro, e não qualidade.',
+      dropped: 'descartadas',
+      droppedHelp:
+        'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
+      lost: 'perdidas',
+      lostHelp:
+        'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector que não respondeu.',
+      queue: 'na fila',
+      queueHelp: (n: number) =>
+        `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector está processando agora - essa marca já saiu da fila.`,
+    },
+    turnOn: 'ligar',
+    busyHint: 'o detector está processando uma imagem desta câmera agora',
+    slotsTaken: (taken: number, total: number) => `${taken} de ${total} lugares ocupados`,
+    detectionOff: 'detecção de movimento desligada',
+    slotFree: 'lugar livre',
+    slotWaiting: 'esperando a vez',
+    slotsFull: 'lugares cheios: a próxima é descartada',
+    processing: 'imagem sendo processada pelo detector',
+
+    thisBrowser: 'Este navegador',
+    thisServer: 'Este servidor',
+    // The first line of the text that "copiar" carries.
+    browserReport: (version: string) => `dwnvr ${version} - diagnóstico do navegador`,
+    serverReport: (version: string) => `dwnvr ${version} - diagnóstico do servidor`,
+    log: 'Últimos avisos e erros do log',
+    logCount: (shown: number, total: number) => `${shown} de ${total}`,
+    logEmpty: 'Nenhum desde que o dwnvr subiu.',
+    serverFailed: (error: string) => `Não deu para ler o servidor: ${error}`,
+
+    compiledAt: (when: string) => `compilado em ${when}`,
+    newVersion: (version: string) => `${version} disponível`,
+    sourceCode: 'Código no GitHub',
+    releaseNotes: 'Notas de versão',
+    reportProblem: 'Reportar problema',
+  },
+
+  users: {
+    loadFailed: (error: string) => `Não deu para ler os usuários: ${error}`,
+    // With authentication off, around the settings to write and their file.
+    noAuthBefore:
+      'A autenticação está desligada, e sem ela não há usuários: quem alcança o dwnvr entra direto. Para ligar, defina ',
+    noAuthAnd: ' e ',
+    noAuthIn: ' no ',
+    noAuthAfter:
+      ' e reinicie o dwnvr. Essa é a sua conta, a de administrador; as outras pessoas você cria aqui.',
+    add: '+ Novo usuário',
+    you: 'você',
+    fromYaml: 'do dwnvr.yaml',
+    lastAccess: 'último acesso',
+    activeSince: 'ativo desde',
+    noAccess: 'nenhum acesso registrado',
+    linkExpiresIn: (time: string) => `link vence em ${time}`,
+    linkExpired: 'link vencido',
+    options: (name: string) => `opções de ${name}`,
+    passwordReset: 'Redefinir senha',
+    newLink: 'Gerar link novo',
+    changeEmail: 'Alterar o e-mail',
+    addEmail: 'Cadastrar o e-mail',
+    removePhoto: 'Remover a foto',
+    remove: 'Remover',
+    empty: 'Ninguém além de você ainda. Crie uma pessoa para mandar o link.',
+
+    // The link just generated.
+    linkOf: (name: string) => `Link de ${name}`,
+    expiresIn: (time: string) => `vence em ${time}`,
+    expired: 'vencido',
+    linkHint: (name: string) =>
+      `Mande para ${name} abrir agora: vale uma vez só, e não aparece de novo depois que você sair desta tela.`,
+    copy: 'Copiar',
+    copied: 'copiado',
+    copyFailed: 'não deu para copiar',
+    share: 'Compartilhar',
+    shareText: (name: string) => `Link para ${name} definir a senha no dwnvr`,
+    sendByEmail: 'Enviar por e-mail',
+    sending: 'enviando…',
+    sentTo: (address: string) => `enviado para ${address}`,
+
+    noDelivery:
+      'O envio de e-mail não está configurado neste dwnvr: o link não vai por e-mail, só copiado.',
+    newTitle: 'Novo usuário',
+    name: 'Nome, como aparece na tela',
+    namePlaceholder: 'João Silva',
+    username: 'Usuário, para entrar: letras minúsculas, números, ponto, _ e -',
+    usernamePlaceholder: 'joao.silva',
+    emailAndLink: 'E-mail, para entrar e receber o link (opcional)',
+    email: 'E-mail, para entrar (opcional)',
+    emailPlaceholder: 'joao@exemplo.com',
+    explain: (minutes: number) =>
+      `O dwnvr gera um link que vale ${minutes} minutos, para a pessoa definir a própria senha. Ela vê o ao vivo, as gravações e as detecções; o cadastro de câmeras, os usuários e o diagnóstico do servidor ficam só com você.`,
+    creating: 'criando…',
+    create: 'criar e gerar o link',
+
+    emailOf: (name: string) => `E-mail de ${name}`,
+    emailUseAndLink: 'Para entrar e receber o link de definir a senha',
+    emailUse: 'Para entrar, no lugar do usuário',
+    emailHint: (name: string) => `Vazio apaga o e-mail. A senha e o link de ${name} não mudam.`,
+    saving: 'salvando…',
+    save: 'salvar',
+
+    resetTitle: (name: string) => `Redefinir a senha de ${name}?`,
+    resetConfirm: 'redefinir senha',
+    resetExplain: (name: string) =>
+      `A senha atual de ${name} deixa de valer agora, e os aparelhos em que ela entrou saem na hora. O dwnvr gera um link novo, e ela volta a entrar definindo uma senha nova por ele.`,
+    removePhotoTitle: (name: string) => `Remover a foto de ${name}?`,
+    removePhotoConfirm: 'remover a foto',
+    removePhotoExplain: (name: string) =>
+      `A foto é apagada, e no lugar dela ficam as iniciais. ${name} pode pôr outra pela Minha conta.`,
+    removeTitle: (name: string) => `Remover ${name}?`,
+    removeConfirm: 'remover',
+    // Around the username, in bold.
+    removeExplainBefore: (name: string) =>
+      `${name} sai na hora de todos os aparelhos, e o usuário `,
+    removeExplainAfter: ' fica livre.',
+  },
+
+  account: {
+    loadFailed: (error: string) => `Não deu para ler a sua conta: ${error}`,
+    saving: 'salvando…',
+    save: 'Salvar',
+    changePhoto: 'Trocar a foto',
+    addPhoto: 'Pôr uma foto',
+    removePhoto: 'Remover a foto',
+    // What the browser says when it can't shrink the chosen photo.
+    photoUnreadable: 'este aparelho não abriu a imagem escolhida',
+    photoTooBig: 'esta foto não coube no tamanho do avatar: tente outra',
+    name: 'Nome',
+    nameHint: 'Como você aparece na tela, para você e para quem administra.',
+    namePlaceholder: 'João Silva',
+    nameLabel: 'nome',
+    nameSaved: 'nome salvo',
+    theme: 'Tema',
+    themeHint: 'Vale para este aparelho. O que fica sobre o vídeo é sempre escuro.',
+    themes: {
+      system: 'Sistema',
+      light: 'Claro',
+      'light-dim': 'Pouco claro',
+      dark: 'Escuro',
+      'dark-dim': 'Pouco escuro',
+    },
+    passwordChange: 'Trocar senha',
+    // Around the file and the setting where the owner's password lives.
+    ownerPasswordBefore: 'A senha do administrador fica no ',
+    ownerPasswordAfter: ', e se troca lá.',
+    passwordCurrent: 'senha atual',
+    newPassword: (min: number) => `senha nova, com ${min} caracteres ou mais`,
+    passwordRepeat: 'repita a senha nova',
+    passwordsDiffer: 'a senha nova e a repetida não são iguais',
+    changing: 'trocando…',
+    passwordChanged: 'Senha trocada. Os outros aparelhos em que você entrou vão pedir a nova.',
+    otherDevices: 'Os outros aparelhos em que você entrou vão pedir a senha nova.',
+  },
+
+  // The screen an invite link opens.
+  invite: {
+    // Around the person's name, in bold.
+    helloBefore: 'Olá, ',
+    helloAfter: '. Defina a sua senha para entrar.',
+    username: 'Seu usuário, para entrar das próximas vezes',
+    newPassword: (min: number) => `Senha nova, com ${min} caracteres ou mais`,
+    passwordPlaceholder: 'senha nova',
+    passwordRepeat: 'repita a senha nova',
+    passwordsDiffer: 'a senha e a repetida não são iguais',
+    saving: 'salvando…',
+    passwordSet: 'Definir a senha e entrar',
+    validUntil: (time: string) => `Este link vale uma vez só, até as ${time}.`,
+    invalid: 'Este link venceu ou já foi usado.',
+    invalidHint:
+      'Peça outro link a quem administra este dwnvr. Se você já definiu a senha, é só entrar.',
+    goToSignIn: 'Ir para a tela de entrar',
+    checkFailed: (error: string) => `Não deu para conferir o link: ${error}`,
+    checking: 'conferindo o link…',
+  },
 };
 
 export type Catalog = typeof ptBR;

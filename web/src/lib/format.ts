@@ -61,6 +61,19 @@ export function score(v: number) {
   return scoreFormat.format(v);
 }
 
+// seconds writes a time in seconds with one fixed decimal ("0,4s"; "0.4s" in
+// English). It is for the object detector's times, almost always under one
+// second, which `duration` would round to "0s".
+let secondsFormat: Intl.NumberFormat | undefined;
+export function seconds(ms: number) {
+  secondsFormat ??= new Intl.NumberFormat(language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  });
+  return `${secondsFormat.format(ms / 1000)}s`;
+}
+
 export function hhmmss(ms: number) {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;

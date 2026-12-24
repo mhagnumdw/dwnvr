@@ -13,6 +13,7 @@
   import { shrinkPhoto } from '../lib/avatar.ts';
   import Avatar from '../components/Avatar.svelte';
   import PasswordField from '../components/PasswordField.svelte';
+  import { t } from '../lib/i18n/language.ts';
   import { THEME_CHOICES, setTheme, theme } from '../lib/theme.svelte.ts';
 
   // Null until the API answers.
@@ -97,7 +98,7 @@
   async function changePassword(e: SubmitEvent) {
     e.preventDefault();
     if (newOne !== repeated) {
-      passwordState = { busy: false, error: 'a senha nova e a repetida não são iguais', ok: false };
+      passwordState = { busy: false, error: t.account.passwordsDiffer, ok: false };
       return;
     }
     passwordState = { busy: true, error: '', ok: false };
@@ -110,12 +111,12 @@
     }
   }
 
-  const role = $derived(p?.role === 'admin' ? 'administrador' : 'usuário');
+  const role = $derived(p?.role === 'admin' ? t.roles.admin : t.roles.viewer);
 </script>
 
 <div class="page">
   {#if error}
-    <p class="card small error">Não deu para ler a sua conta: {error}</p>
+    <p class="card small error">{t.account.loadFailed(error)}</p>
   {:else if data && p}
     <div class="card top">
       <Avatar person={p} size={88} />
@@ -129,10 +130,12 @@
             }}
             disabled={photo.busy}
           >
-            {photo.busy ? 'salvando…' : p.avatar ? 'Trocar a foto' : 'Pôr uma foto'}
+            {photo.busy ? t.account.saving : p.avatar ? t.account.changePhoto : t.account.addPhoto}
           </button>
           {#if p.avatar}
-            <button class="ghost" onclick={takePhoto} disabled={photo.busy}>Remover a foto</button>
+            <button class="ghost" onclick={takePhoto} disabled={photo.busy}
+              >{t.account.removePhoto}</button
+            >
           {/if}
         </div>
         {#if photo.error}<span class="small error">{photo.error}</span>{/if}
@@ -143,38 +146,36 @@
     </div>
 
     <form class="card form" onsubmit={saveName}>
-      <strong>Nome</strong>
-      <span class="small muted">Como você aparece na tela, para você e para quem administra.</span>
+      <strong>{t.account.name}</strong>
+      <span class="small muted">{t.account.nameHint}</span>
       <div class="row">
         <input
           bind:value={name}
           required
           maxlength={data.maxNameLength}
-          placeholder="João Silva"
-          aria-label="nome"
+          placeholder={t.account.namePlaceholder}
+          aria-label={t.account.nameLabel}
         />
         <button type="submit" disabled={!nameChanged || nameState.busy}>
-          {nameState.busy ? 'salvando…' : 'Salvar'}
+          {nameState.busy ? t.account.saving : t.account.save}
         </button>
       </div>
       {#if nameState.error}<span class="small error">{nameState.error}</span>{/if}
-      {#if nameState.ok && !nameChanged}<span class="small ok">nome salvo</span>{/if}
+      {#if nameState.ok && !nameChanged}<span class="small ok">{t.account.nameSaved}</span>{/if}
     </form>
 
     <div class="card form">
-      <strong id="theme-title">Tema</strong>
-      <span class="small muted"
-        >Vale para este aparelho. O que fica sobre o vídeo é sempre escuro.</span
-      >
+      <strong id="theme-title">{t.account.theme}</strong>
+      <span class="small muted">{t.account.themeHint}</span>
       <div class="row wrap themes" role="group" aria-labelledby="theme-title">
-        {#each THEME_CHOICES as c (c.value)}
+        {#each THEME_CHOICES as c (c)}
           <button
             type="button"
-            class:on={theme.choice === c.value}
-            aria-pressed={theme.choice === c.value}
+            class:on={theme.choice === c}
+            aria-pressed={theme.choice === c}
             onclick={() => {
-              setTheme(c.value);
-            }}>{c.label}</button
+              setTheme(c);
+            }}>{t.account.themes[c]}</button
           >
         {/each}
       </div>
@@ -182,15 +183,15 @@
 
     {#if p.owner}
       <div class="card form">
-        <strong>Trocar senha</strong>
+        <strong>{t.account.passwordChange}</strong>
         <span class="small muted">
-          A senha do administrador fica no <code>dwnvr.yaml</code> (<code>server.password</code>), e
-          se troca lá.
+          {t.account.ownerPasswordBefore}<code>dwnvr.yaml</code> (<code>server.password</code>){t
+            .account.ownerPasswordAfter}
         </span>
       </div>
     {:else}
       <form class="card form" onsubmit={changePassword}>
-        <strong>Trocar senha</strong>
+        <strong>{t.account.passwordChange}</strong>
         <!-- The user, hidden, so the browser's password manager knows whose the
              new password is. -->
         <input
@@ -203,34 +204,30 @@
         />
         <PasswordField
           bind:value={current}
-          placeholder="senha atual"
+          placeholder={t.account.passwordCurrent}
           autocomplete="current-password"
         />
         <PasswordField
           bind:value={newOne}
-          placeholder="senha nova, com {data.minPasswordLength} caracteres ou mais"
+          placeholder={t.account.newPassword(data.minPasswordLength)}
           autocomplete="new-password"
           minlength={data.minPasswordLength}
           maxlength={data.maxPasswordLength}
         />
         <PasswordField
           bind:value={repeated}
-          placeholder="repita a senha nova"
+          placeholder={t.account.passwordRepeat}
           autocomplete="new-password"
           maxlength={data.maxPasswordLength}
         />
         <button class="primary" type="submit" disabled={passwordState.busy}>
-          {passwordState.busy ? 'trocando…' : 'Trocar senha'}
+          {passwordState.busy ? t.account.changing : t.account.passwordChange}
         </button>
         {#if passwordState.error}<span class="small error">{passwordState.error}</span>{/if}
         {#if passwordState.ok}
-          <span class="small ok"
-            >Senha trocada. Os outros aparelhos em que você entrou vão pedir a nova.</span
-          >
+          <span class="small ok">{t.account.passwordChanged}</span>
         {:else}
-          <span class="small muted"
-            >Os outros aparelhos em que você entrou vão pedir a senha nova.</span
-          >
+          <span class="small muted">{t.account.otherDevices}</span>
         {/if}
       </form>
     {/if}

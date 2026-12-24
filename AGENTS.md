@@ -143,8 +143,8 @@ reactive, responsive UI that works well on mobile and desktop (browser).
   (the type refuses one without the other), with the English in the
   [glossary](docs/TODO/v1.0.0/glossario.md)'s terms. A number or a date goes
   through `lib/format.ts` or an `Intl` with the `language` of
-  `lib/i18n/language.ts`, never a fixed `'pt-BR'`. Screens not yet moved
-  (Stage 5 of the 1.0.0 plan) still have their text inline.
+  `lib/i18n/language.ts`, never a fixed `'pt-BR'`. The messages that come from
+  the server are still in Portuguese (Stage 5 of the 1.0.0 plan).
 - A UI icon is `<Icon name="…" size={…} />`, and its drawing lives in
   `web/src/lib/uiIcons.ts`. A new icon goes there, in a 24×24 viewBox. No
   inline `<svg>` in a screen and no character (⋮ ✕ ▶) in place of an icon: the

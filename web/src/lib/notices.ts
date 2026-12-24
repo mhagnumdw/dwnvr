@@ -6,7 +6,7 @@
 
 import { alertNotifier, type HealthCamera, type AlertsDropped } from './api.ts';
 import { bytes, mbToBytes, duration, hhmmss, ddmm } from './format.ts';
-import { language } from './i18n/language.ts';
+import { language, t } from './i18n/language.ts';
 import type { HealthState } from './state.svelte.ts';
 
 export type NoticeLevel = 'bad' | 'warn';
@@ -43,7 +43,7 @@ export const when = (ms: number, now: number) =>
 // "NÃO ESTÁ GRAVANDO": "desde 13:58:12 (12min)".
 export function since(iso: string, now: number) {
   const ms = Date.parse(iso);
-  return `desde ${when(ms, now)} (${duration(now - ms)})`;
+  return t.notices.since(when(ms, now), duration(now - ms));
 }
 
 const perHour = (v: number) =>
@@ -54,32 +54,32 @@ const perHour = (v: number) =>
 // is a lot.
 function reconnections(c: HealthCamera, health: HealthState, now: number) {
   const start = Date.parse(c.reconnectsSince);
-  if (isNaN(start)) return `${c.name} já reconectou ${c.reconnects} vezes.`; // old server
+  if (isNaN(start)) return t.notices.reconnectedTotal(c.name, c.reconnects); // old server
 
   // Less than a minute between dwnvr boot and the start of the count is the
   // same thing; beyond that, the count was reset or the camera restarted.
   const boot = health.uptime ? now - health.uptime.appSeconds * 1000 : NaN;
   const origin =
-    Math.abs(start - boot) < 60e3 ? 'desde que o dwnvr subiu' : `desde ${when(start, now)}`;
+    Math.abs(start - boot) < 60e3 ? t.notices.sinceStart : t.notices.sinceInstant(when(start, now));
 
   const counting = now - start;
   const between = [duration(counting)];
   // With less than an hour of count, "per hour" extrapolates too much.
   if (counting >= MS_HOUR)
-    between.push(`~${perHour(c.reconnects / (counting / MS_HOUR))} por hora`);
+    between.push(t.notices.perHour(perHour(c.reconnects / (counting / MS_HOUR))));
 
-  let text = `${c.name} reconectou ${c.reconnects} vezes ${origin} (${between.join(', ')})`;
+  let text = t.notices.reconnected(c.name, c.reconnects, origin, between.join(', '));
   // Before the count covers the whole window, the recent count is the total
   // itself.
   const visibleWindow = health.reconnectsWindowHours;
   if (visibleWindow && counting >= visibleWindow * MS_HOUR) {
-    text += `, ${c.reconnectsInWindow} nas últimas ${visibleWindow}h`;
+    text += t.notices.inLastHours(c.reconnectsInWindow, visibleWindow);
   }
   const lastOne = c.lastReconnectAt ? Date.parse(c.lastReconnectAt) : NaN;
   if (!isNaN(lastOne)) {
     text += ofToday(lastOne, now)
-      ? `, a última às ${hhmmss(lastOne)}`
-      : `, a última em ${ddmm(lastOne)} às ${hhmmss(lastOne)}`;
+      ? t.notices.lastAt(hhmmss(lastOne))
+      : t.notices.lastOn(ddmm(lastOne), hhmmss(lastOne));
   }
   return text + '.';
 }
@@ -92,10 +92,10 @@ export function noticesOf(health: HealthState): Notice[] {
   const disk = health.disk;
   const out: Notice[] = [];
   if (disk?.belowMin) {
-    const whenDisk = disk.belowMinSince ? ` ${since(disk.belowMinSince, now)}` : '';
+    const whenDisk = disk.belowMinSince ? since(disk.belowMinSince, now) : '';
     out.push({
       level: 'bad',
-      text: `Disco abaixo do mínimo livre (${mbToBytes(disk.minFreeMB)})${whenDisk}: restam ${bytes(disk.freeBytes)}. A retenção está apagando gravações antigas de todas as câmeras.`,
+      text: t.notices.diskBelowMin(mbToBytes(disk.minFreeMB), whenDisk, bytes(disk.freeBytes)),
     });
   }
   // "Stalled" comes before "disconnected" because it is the question that
@@ -103,21 +103,19 @@ export function noticesOf(health: HealthState): Notice[] {
   // recording, and that is how 9 cameras spent hours down with nobody noticing.
   for (const c of health.cameras) {
     if (!c.enabled || !c.silent) continue;
-    const whenStopped = c.lastSegmentAt
-      ? since(c.lastSegmentAt, now)
-      : 'e não gravou nada desde que o dwnvr subiu';
+    const whenStopped = c.lastSegmentAt ? since(c.lastSegmentAt, now) : '';
     out.push({
       level: 'bad',
-      text: `${c.name} NÃO ESTÁ GRAVANDO ${whenStopped}${c.lastError ? `: ${c.lastError}` : ''}`,
+      text: t.notices.notRecording(c.name, whenStopped, c.lastError ?? ''),
     });
   }
   for (const c of health.cameras) {
     if (!c.enabled || c.connected) continue;
     if (c.silent) continue; // already warned above, and with more information
-    const whenDown = c.disconnectedAt ? ` ${since(c.disconnectedAt, now)}` : '';
+    const whenDown = c.disconnectedAt ? since(c.disconnectedAt, now) : '';
     out.push({
       level: 'bad',
-      text: `${c.name} desconectada${whenDown}: ${c.lastError ?? 'motivo desconhecido'}`,
+      text: t.notices.disconnected(c.name, whenDown, c.lastError),
     });
   }
   // The two configuration notices also come from /api/health, and not from the
@@ -128,7 +126,7 @@ export function noticesOf(health: HealthState): Notice[] {
     if (c.transcoding) {
       out.push({
         level: 'warn',
-        text: `${c.name} usa uma fonte ffmpeg no go2rtc, ou seja, há transcodificação consumindo CPU.`,
+        text: t.notices.transcoding(c.name),
       });
     }
   }
@@ -138,7 +136,7 @@ export function noticesOf(health: HealthState): Notice[] {
     if (c.audio && c.audio !== 'none' && !c.hasAudio) {
       out.push({
         level: 'warn',
-        text: `${c.name} está configurada com áudio ${c.audio}, mas o stream não entrega trilha de áudio.`,
+        text: t.notices.noAudioTrack(c.name, c.audio),
       });
     }
     if (c.reconnects > 10) {
@@ -151,7 +149,7 @@ export function noticesOf(health: HealthState): Notice[] {
   if (health.go2rtc) {
     out.push({
       level: 'bad',
-      text: `go2rtc inacessível ${since(health.go2rtc.since, now)}: ${health.go2rtc.error}`,
+      text: t.notices.go2rtcDown(since(health.go2rtc.since, now), health.go2rtc.error),
     });
   }
   // With the object detector down, recording and the motion marks continue
@@ -161,7 +159,7 @@ export function noticesOf(health: HealthState): Notice[] {
     const f = health.detector.outage;
     out.push({
       level: 'bad',
-      text: `Detector de objetos inacessível ${since(f.since, now)}: ${f.error}. As câmeras seguem gravando e marcando movimento, mas nenhuma marca de objeto é criada enquanto isso.`,
+      text: t.notices.detectorDown(since(f.since, now), f.error),
     });
   }
   // The smtp section rejected at boot turns email off until someone fixes
@@ -170,7 +168,7 @@ export function noticesOf(health: HealthState): Notice[] {
   if (health.smtp) {
     out.push({
       level: 'warn',
-      text: `E-mail desligado: ${health.smtp.error}. Corrija o dwnvr.yaml e reinicie o dwnvr.`,
+      text: t.notices.emailOff(health.smtp.error),
     });
   }
   // The users.json edited by hand. Unreadable is red: only the owner gets
@@ -178,13 +176,13 @@ export function noticesOf(health: HealthState): Notice[] {
   if (health.users?.error) {
     out.push({
       level: 'bad',
-      text: `Cadastro de usuários ilegível: ${health.users.error}. Só o dono do dwnvr.yaml entra até o arquivo ser corrigido e o dwnvr reiniciado.`,
+      text: t.notices.usersUnreadable(health.users.error),
     });
   }
   for (const w of health.users?.warnings ?? []) {
     out.push({
       level: 'warn',
-      text: `Cadastro de usuários: ${w}. Corrija o users.json e reinicie o dwnvr.`,
+      text: t.notices.usersWarning(w),
     });
   }
   // The alerts section of dwnvr.yaml: the address that was left out of the
@@ -193,7 +191,7 @@ export function noticesOf(health: HealthState): Notice[] {
   for (const w of health.alerts?.warnings ?? []) {
     out.push({
       level: 'warn',
-      text: `Alertas por e-mail: ${w}. Corrija o dwnvr.yaml e reinicie o dwnvr.`,
+      text: t.notices.alertsWarning(w),
     });
   }
   // The alert notifier failing: red, because nobody is being notified, and
@@ -202,7 +200,7 @@ export function noticesOf(health: HealthState): Notice[] {
   for (const f of health.alerts?.failing ?? []) {
     out.push({
       level: 'bad',
-      text: `Alertas ${alertNotifier(f.name)} falhando ${since(f.since, now)}: ${f.error}. As detecções seguem gravadas, mas ninguém está sendo avisado.`,
+      text: t.notices.alertsFailing(alertNotifier(f.name), since(f.since, now), f.error),
     });
   }
   // The alerts that didn't go out through the notifiers, because of the ceiling
@@ -220,21 +218,17 @@ export function noticesOf(health: HealthState): Notice[] {
 // with a single alert, in the singular and without the "desde".
 function droppedAlerts(d: AlertsDropped, now: number) {
   const total = d.queueFull + d.overLimit;
-  const one = (n: number, singular: string, plural: string) => (n === 1 ? singular : plural);
-  const ceiling = (n: number) =>
-    `${one(n, 'passou', 'passaram')} do teto de ${d.limitPerHour} por hora`;
   const reason =
     d.queueFull === 0
-      ? ceiling(total)
+      ? t.notices.overLimit(total, d.limitPerHour)
       : d.overLimit === 0
-        ? 'a fila de envio encheu'
-        : `${d.overLimit} ${ceiling(d.overLimit)}, e ${d.queueFull} não ${one(d.queueFull, 'coube', 'couberam')} na fila de envio`;
+        ? t.notices.queueFull
+        : t.notices.overLimitAndQueueFull(d.overLimit, d.limitPerHour, d.queueFull);
   const what =
     total === 1
-      ? `1 alerta não foi enviado, às ${when(Date.parse(d.since), now)}`
-      : `${total} alertas não foram enviados ${since(d.since, now)}, o último às ${when(Date.parse(d.lastAt), now)}`;
-  const where = one(total, 'Ele está gravado', 'Eles estão gravados');
-  return `${what}: ${reason}. ${where} em Detecções, no filtro só alertas.`;
+      ? t.notices.droppedOne(when(Date.parse(d.since), now))
+      : t.notices.droppedMany(total, since(d.since, now), when(Date.parse(d.lastAt), now));
+  return t.notices.dropped(what, reason, t.notices.droppedWhere(total));
 }
 
 // What the bell needs: how many, and the color of the worst. One red is enough

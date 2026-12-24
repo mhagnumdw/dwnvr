@@ -8,6 +8,7 @@
 
 import type { AvatarRule } from './api.ts';
 import { context2d } from './canvas.ts';
+import { t } from './i18n/language.ts';
 
 // Below this quality the photo already looks bad; if it doesn't fit under the
 // ceiling even then, it is better to say it failed than to send a ruined photo.
@@ -38,7 +39,7 @@ export async function shrinkPhoto(
     // createImageBitmap's default.
     img = await createImageBitmap(file);
   } catch {
-    throw new Error('este aparelho não abriu a imagem escolhida');
+    throw new Error(t.account.photoUnreadable);
   }
 
   // The center square, with no crop screen.
@@ -77,5 +78,5 @@ export async function shrinkPhoto(
     const b = await jpeg(final, which);
     if (b && b.size <= ceilingBytes) return b;
   }
-  throw new Error('esta foto não coube no tamanho do avatar: tente outra');
+  throw new Error(t.account.photoTooBig);
 }

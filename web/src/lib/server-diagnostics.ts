@@ -16,7 +16,7 @@ import {
   type Server,
 } from './api.ts';
 import { bytes, duration, timezoneClock } from './format.ts';
-import { language } from './i18n/language.ts';
+import { language, t } from './i18n/language.ts';
 import type { CardGroup, CardItem } from './browser.ts';
 
 // Above this most ARM SoCs start throttling the frequency to cool down, and the
@@ -44,20 +44,20 @@ function num(v: number, decimals = 0) {
 
 function machine(m: Server['machine']) {
   const items: CardItem[] = [];
-  if (m.board) items.push({ label: 'placa', value: m.board });
-  if (m.processor) items.push({ label: 'processador', value: m.processor });
-  if (m.kernel) items.push({ label: 'kernel', value: m.kernel });
+  if (m.board) items.push({ label: t.serverInfo.board, value: m.board });
+  if (m.processor) items.push({ label: t.serverInfo.processor, value: m.processor });
+  if (m.kernel) items.push({ label: t.serverInfo.kernel, value: m.kernel });
   // The container's ceiling goes along with the cores, and not on a separate
   // line: it is what says how many dwnvr actually sees.
   const allowed = m.allowedCores
-    ? ` (o container pode usar ${num(m.allowedCores, m.allowedCores % 1 ? 1 : 0)})`
+    ? t.serverInfo.allowedCores(num(m.allowedCores, m.allowedCores % 1 ? 1 : 0))
     : '';
-  items.push({ label: 'núcleos', value: `${m.cores}${allowed}` });
+  items.push({ label: t.serverInfo.cores, value: `${m.cores}${allowed}` });
   if (m.load) {
     // Load above the number of cores is a queue: there are processes waiting
     // for CPU.
     items.push({
-      label: 'carga (1, 5, 15 min)',
+      label: t.serverInfo.load,
       value: m.load.map((c) => num(c, 2)).join(' · '),
       alert: (m.load[0] ?? 0) > m.cores,
     });
@@ -65,16 +65,16 @@ function machine(m: Server['machine']) {
   const sensors = m.sensors ?? [];
   for (const s of sensors) {
     items.push({
-      label: sensors.length > 1 ? `temperatura (${s.name})` : 'temperatura',
+      label: sensors.length > 1 ? t.serverInfo.temperatureOf(s.name) : t.serverInfo.temperature,
       value: `${num(s.celsius, 1)} °C`,
       alert: s.celsius >= HIGH_TEMPERATURE,
     });
   }
   if (m.mhz) {
-    const max = m.mhzMax ? ` de ${num(m.mhzMax)}` : '';
-    items.push({ label: 'frequência da CPU', value: `${num(m.mhz)}${max} MHz` });
+    const mhz = m.mhzMax ? t.serverInfo.of(num(m.mhz), num(m.mhzMax)) : num(m.mhz);
+    items.push({ label: t.serverInfo.cpuFrequency, value: `${mhz} MHz` });
   }
-  if (m.governor) items.push({ label: 'política de frequência', value: m.governor });
+  if (m.governor) items.push({ label: t.serverInfo.governor, value: m.governor });
   return items;
 }
 
@@ -96,34 +96,40 @@ function processInfo(
         ? { cpuMs: previous.cpuMs, aliveMs: previous.aliveMs }
         : null;
     const used = a ? (p.cpuMs - a.cpuMs) / (p.aliveMs - a.aliveMs) : p.cpuMs / p.aliveMs;
-    const when = a ? `últimos ${duration(p.aliveMs - a.aliveMs)}` : 'média desde que subiu';
+    const when = a
+      ? t.serverInfo.cpuLast(duration(p.aliveMs - a.aliveMs))
+      : t.serverInfo.cpuAverage;
     // As a fraction of the whole machine, and not of one core, to compare
     // directly with the load and the pressure beside it.
     items.push({
-      label: 'CPU',
-      value: `${num((used / cores) * 100, 1)}% da máquina (${when})`,
+      label: t.serverInfo.cpu,
+      value: t.serverInfo.cpuUsage(num((used / cores) * 100, 1), when),
     });
   }
   if (p.memoryBytes) {
     items.push({
-      label: 'memória',
+      label: t.serverInfo.processMemory,
       value: limitBytes
-        ? `${bytes(p.memoryBytes)} de ${bytes(limitBytes)} do limite`
+        ? t.serverInfo.ofLimit(bytes(p.memoryBytes), bytes(limitBytes))
         : bytes(p.memoryBytes),
       alert: !!limitBytes && p.memoryBytes >= limitBytes * NEAR_CEILING,
     });
   }
-  items.push({ label: 'goroutines', value: num(p.goroutines) });
+  items.push({ label: t.serverInfo.goroutines, value: num(p.goroutines) });
   if (p.openFiles) {
     const l = p.fileLimit;
     items.push({
-      label: 'arquivos abertos',
-      value: l ? `${num(p.openFiles)} de ${num(l)}` : num(p.openFiles),
+      label: t.serverInfo.openFiles,
+      value: l ? t.serverInfo.of(num(p.openFiles), num(l)) : num(p.openFiles),
       alert: !!l && p.openFiles >= l * NEAR_CEILING,
     });
   }
-  if (p.uid != null) items.push({ label: 'usuário e grupo', value: `${p.uid}:${p.gid ?? '?'}` });
-  items.push({ label: 'binário', value: `Go ${p.go.replace(/^go/, '')} · ${p.architecture}` });
+  if (p.uid != null)
+    items.push({ label: t.serverInfo.userAndGroup, value: `${p.uid}:${p.gid ?? '?'}` });
+  items.push({
+    label: t.serverInfo.binary,
+    value: `Go ${p.go.replace(/^go/, '')} · ${p.architecture}`,
+  });
   return items;
 }
 
@@ -133,8 +139,8 @@ function memory(m: NonNullable<Server['memory']>, processLimit: boolean) {
   const free = m.totalBytes ? m.availableBytes / m.totalBytes : 1;
   const items: CardItem[] = [
     {
-      label: 'memória disponível',
-      value: `${bytes(m.availableBytes)} de ${bytes(m.totalBytes)}`,
+      label: t.serverInfo.availableMemory,
+      value: t.serverInfo.of(bytes(m.availableBytes), bytes(m.totalBytes)),
       alert: free < 0.1,
     },
   ];
@@ -142,41 +148,35 @@ function memory(m: NonNullable<Server['memory']>, processLimit: boolean) {
     // Swap used by itself is not a problem - the kernel sends there what nobody
     // uses. Half full is what is already really missing memory.
     items.push({
-      label: 'swap usada',
-      value: `${bytes(m.swapUsedBytes)} de ${bytes(m.swapTotalBytes)}`,
+      label: t.serverInfo.swapUsed,
+      value: t.serverInfo.of(bytes(m.swapUsedBytes), bytes(m.swapTotalBytes)),
       alert: m.swapUsedBytes > m.swapTotalBytes / 2,
     });
   } else {
-    items.push({ label: 'swap', value: 'nenhuma' });
+    items.push({ label: t.serverInfo.swap, value: t.serverInfo.noSwap });
   }
   if (m.limitBytes && !processLimit)
-    items.push({ label: 'limite do container', value: bytes(m.limitBytes) });
+    items.push({ label: t.serverInfo.containerLimit, value: bytes(m.limitBytes) });
   if (m.oomKills != null) {
     items.push({
-      label: 'processos encerrados por falta de memória (OOM kill)',
-      value: m.oomKills
-        ? `${m.oomKills} desde que a máquina ligou`
-        : 'nenhum desde que a máquina ligou',
+      label: t.serverInfo.oomKills,
+      value: t.serverInfo.oomKillsSinceBoot(m.oomKills),
       alert: m.oomKills > 0,
     });
   }
   return items;
 }
 
-const RESOURCES: [PressureResource, string][] = [
-  ['cpu', 'esperando CPU'],
-  ['memory', 'esperando memória'],
-  ['io', 'esperando disco'],
-];
+const RESOURCES: readonly PressureResource[] = ['cpu', 'memory', 'io'];
 
 function pressure(p: NonNullable<Server['pressure']>): CardItem[] {
-  return RESOURCES.flatMap(([k, label]) => {
+  return RESOURCES.flatMap((k) => {
     const some = p[k]?.some;
     if (!some) return [];
     return [
       {
-        label,
-        value: `${num(some.avg60, 1)}% do tempo`,
+        label: t.serverInfo.waiting[k],
+        value: t.serverInfo.ofTheTime(num(some.avg60, 1)),
         alert: some.avg60 >= HIGH_PRESSURE[k],
       },
     ];
@@ -184,20 +184,20 @@ function pressure(p: NonNullable<Server['pressure']>): CardItem[] {
 }
 
 function storage(s: Server['storage']) {
-  const items: CardItem[] = [{ label: 'caminho', value: s.path }];
-  if (s.type) items.push({ label: 'sistema de arquivos', value: s.type });
-  if (s.origin) items.push({ label: 'dispositivo', value: s.origin });
+  const items: CardItem[] = [{ label: t.serverInfo.path, value: s.path }];
+  if (s.type) items.push({ label: t.serverInfo.fileSystem, value: s.type });
+  if (s.origin) items.push({ label: t.serverInfo.device, value: s.origin });
   if (s.options) {
     items.push({
-      label: 'montado como',
-      value: s.readOnly ? 'SOMENTE LEITURA' : 'leitura e escrita',
+      label: t.serverInfo.mountedAs,
+      value: s.readOnly ? t.serverInfo.readOnly : t.serverInfo.readWrite,
       alert: s.readOnly,
     });
   }
   const e = s.write;
   items.push({
-    label: 'teste de escrita',
-    value: e.ok ? `ok em ${num(e.ms)} ms` : (e.error ?? 'falhou'),
+    label: t.serverInfo.writeTest,
+    value: e.ok ? t.serverInfo.writeOk(num(e.ms)) : (e.error ?? t.serverInfo.writeFailed),
     alert: !e.ok || e.ms >= SLOW_WRITE_MS,
   });
   return items;
@@ -206,48 +206,52 @@ function storage(s: Server['storage']) {
 function go2rtc(g: Server['go2rtc']) {
   const items: CardItem[] = [
     {
-      label: 'responde',
-      value: g.ok ? `sim, em ${num(g.ms)} ms` : `não: ${g.error ?? '?'}`,
+      label: t.serverInfo.responds,
+      value: g.ok ? t.serverInfo.respondsIn(num(g.ms)) : t.serverInfo.noResponse(g.error ?? '?'),
       alert: !g.ok,
     },
   ];
-  if (g.version) items.push({ label: 'versão', value: g.version });
-  if (g.url) items.push({ label: 'endereço', value: g.url });
+  if (g.version) items.push({ label: t.serverInfo.version, value: g.version });
+  if (g.url) items.push({ label: t.serverInfo.address, value: g.url });
   return items;
 }
 
 function detector(d: NonNullable<Server['detector']>) {
   const items: CardItem[] = [
     {
-      label: 'responde',
-      value: d.ok ? `sim, em ${num(d.ms)} ms` : `não: ${d.error ?? '?'}`,
+      label: t.serverInfo.responds,
+      value: d.ok ? t.serverInfo.respondsIn(num(d.ms)) : t.serverInfo.noResponse(d.error ?? '?'),
       alert: !d.ok,
     },
   ];
   if (d.model)
     items.push({
-      label: 'modelo',
-      value: d.inputSize ? `${d.model}, entrada ${d.inputSize}` : d.model,
+      label: t.serverInfo.model,
+      value: d.inputSize ? t.serverInfo.modelInput(d.model, d.inputSize) : d.model,
     });
-  if (d.threads) items.push({ label: 'threads', value: String(d.threads) });
-  items.push({ label: 'endereço', value: d.url });
+  if (d.threads) items.push({ label: t.serverInfo.threads, value: String(d.threads) });
+  items.push({ label: t.serverInfo.address, value: d.url });
   return items;
 }
 
-const SAFETY: Record<string, string> = {
-  starttls: 'STARTTLS',
-  tls: 'TLS direto',
-  none: 'sem TLS',
-};
+// security names the `security` of the smtp section; a value the screen doesn't
+// know shows as it came.
+function security(s: string | undefined) {
+  if (s === 'starttls') return 'STARTTLS';
+  if (s === 'tls') return t.serverInfo.directTls;
+  if (s === 'none') return t.serverInfo.noTls;
+  return s ?? '?';
+}
 
 // smtp is the smtp section as it ended up in effect; if rejected, only the
 // reason. The real check is the test email, right below in the card.
 function smtp(s: NonNullable<Server['smtp']>): CardItem[] {
-  if (s.error) return [{ label: 'situação', value: `desligado: ${s.error}`, alert: true }];
+  if (s.error)
+    return [{ label: t.serverInfo.status, value: t.serverInfo.emailOff(s.error), alert: true }];
   return [
-    { label: 'servidor', value: `${s.host ?? '?'}:${s.port ?? '?'}` },
-    { label: 'segurança', value: SAFETY[s.security ?? ''] ?? s.security ?? '?' },
-    { label: 'remetente', value: s.from ?? '?' },
+    { label: t.serverInfo.server, value: `${s.host ?? '?'}:${s.port ?? '?'}` },
+    { label: t.serverInfo.security, value: security(s.security) },
+    { label: t.serverInfo.sender, value: s.from ?? '?' },
   ];
 }
 
@@ -257,13 +261,13 @@ function middle(m: AlertNotifier, offsetSeconds: number): CardItem[] {
   const ms = m.last ? Date.parse(m.last) : NaN;
   const at = isNaN(ms) ? '' : timezoneClock(ms, offsetSeconds);
   return [
-    { label: 'enviados', value: num(m.sent) },
-    { label: 'falhas', value: num(m.failures) },
+    { label: t.serverInfo.sent, value: num(m.sent) },
+    { label: t.serverInfo.failures, value: num(m.failures) },
     !at
-      ? { label: 'último envio', value: 'nenhum ainda' }
+      ? { label: t.serverInfo.lastSend, value: t.serverInfo.noneYet }
       : m.error
-        ? { label: 'último envio', value: `falhou em ${at}: ${m.error}`, alert: true }
-        : { label: 'último envio', value: `ok em ${at}` },
+        ? { label: t.serverInfo.lastSend, value: t.serverInfo.sendFailed(at, m.error), alert: true }
+        : { label: t.serverInfo.lastSend, value: t.serverInfo.sendOk(at) },
   ];
 }
 
@@ -272,30 +276,33 @@ function middle(m: AlertNotifier, offsetSeconds: number): CardItem[] {
 // of showing up empty. `previous` is the earlier reading, for the process CPU.
 export function groups(info: Server, previous: Server | null): CardGroup[] {
   const limit = info.memory?.limitBytes;
-  const out: CardGroup[] = [{ title: 'Máquina', items: machine(info.machine) }];
+  const out: CardGroup[] = [{ title: t.serverInfo.machine, items: machine(info.machine) }];
   // A server older than this field doesn't send the process.
   if (info.process) {
     out.push({
-      title: 'Processo do dwnvr',
+      title: t.serverInfo.process,
       items: processInfo(info.process, info.machine.cores, limit, previous?.process),
     });
   }
   if (info.memory) {
-    out.push({ title: 'Memória', items: memory(info.memory, !!info.process?.memoryBytes) });
+    out.push({
+      title: t.serverInfo.memory,
+      items: memory(info.memory, !!info.process?.memoryBytes),
+    });
   }
   if (info.pressure) {
     const items = pressure(info.pressure);
-    if (items.length) out.push({ title: 'Pressão (último minuto)', items });
+    if (items.length) out.push({ title: t.serverInfo.pressure, items });
   }
-  out.push({ title: 'Armazenamento', items: storage(info.storage) });
+  out.push({ title: t.serverInfo.storage, items: storage(info.storage) });
   out.push({ title: 'go2rtc', items: go2rtc(info.go2rtc) });
-  if (info.detector) out.push({ title: 'Detector de objetos', items: detector(info.detector) });
-  if (info.smtp) out.push({ title: 'E-mail', items: smtp(info.smtp) });
+  if (info.detector) out.push({ title: t.serverInfo.detector, items: detector(info.detector) });
+  if (info.smtp) out.push({ title: t.serverInfo.email, items: smtp(info.smtp) });
   // One group per notifier: the server's email, above, is not the alert
   // notifier.
   for (const m of info.alerts ?? []) {
     out.push({
-      title: `Alertas ${alertNotifier(m.name)}`,
+      title: t.serverInfo.alerts(alertNotifier(m.name)),
       items: middle(m, info.collectedAt?.offsetSeconds ?? 0),
     });
   }
@@ -315,7 +322,7 @@ export function collectedAt(c: Server['collectedAt']) {
   const readAt = Date.parse(c.at);
   if (isNaN(readAt)) return '';
   const wholeNumber = (s: string) => s.replaceAll(' ', ' ');
-  return `${wholeNumber(`Coletado em ${timezoneClock(readAt, c.offsetSeconds)}`)} ${wholeNumber(c.zone ?? c.abbreviation)}`;
+  return `${wholeNumber(t.serverInfo.collectedAt(timezoneClock(readAt, c.offsetSeconds)))} ${wholeNumber(c.zone ?? c.abbreviation)}`;
 }
 
 // logLine formats like docker logs would show, with the reader's local time.

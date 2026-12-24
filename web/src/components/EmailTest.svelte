@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { api, messageOf } from '../lib/api.ts';
+  import { t } from '../lib/i18n/language.ts';
 
   let dest = $state('');
   let sending = $state(false);
@@ -20,7 +21,7 @@
       // see spam.
       result = {
         ok: true,
-        text: `Enviado para ${r.sentTo}. Confira a caixa de entrada e o spam.`,
+        text: t.emailTest.sent(r.sentTo),
       };
     } catch (err) {
       result = { ok: false, text: messageOf(err) };
@@ -31,19 +32,21 @@
 </script>
 
 <section class="test">
-  <p class="title muted">Testar o e-mail</p>
+  <p class="title muted">{t.emailTest.title}</p>
   <form class="row" onsubmit={send}>
     <input
       inputmode="email"
       bind:value={dest}
       required
-      placeholder="fulano@exemplo.com"
-      aria-label="para onde vai o e-mail de teste"
+      placeholder={t.emailTest.placeholder}
+      aria-label={t.emailTest.destination}
       autocapitalize="none"
       autocorrect="off"
       spellcheck="false"
     />
-    <button type="submit" disabled={sending}>{sending ? 'enviando…' : 'enviar'}</button>
+    <button type="submit" disabled={sending}
+      >{sending ? t.emailTest.sending : t.emailTest.send}</button
+    >
   </form>
   {#if result}
     <p class="small" class:error={!result.ok}>{result.text}</p>

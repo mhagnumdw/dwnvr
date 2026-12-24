@@ -17,6 +17,7 @@
     bytes,
     mbToBytes,
     kbps,
+    seconds,
     formatDays,
     duration,
     hhmmss,
@@ -116,9 +117,11 @@
   // hint underline and no hint.
   function sinceTitle(c: HealthCamera) {
     if (!c.oldestSegmentAt) return undefined;
-    const since = `Desde ${ddmm(new Date(c.oldestSegmentAt).getTime())}`;
+    const since = ddmm(new Date(c.oldestSegmentAt).getTime());
     const recorded = recordedWithGap(retainedMs(c), c.recordedMs);
-    return recorded ? `${since}. ${duration(retainedMs(c) - recorded)} sem gravar.` : since;
+    return recorded
+      ? t.diagnostics.sinceWithGap(since, duration(retainedMs(c) - recorded))
+      : t.diagnostics.since(since);
   }
 
   // Each column knows how to extract the value that sorts it; this way the
@@ -130,40 +133,40 @@
   const columns: Columns<HealthCamera> = [
     {
       id: 'name',
-      label: 'câmera',
+      label: t.diagnostics.columns.camera,
       value: (c) => c.name,
       text: true,
-      help: 'Nome da câmera. O ponto mostra o estado: verde gravando, vermelho parada ou desconectada. O horário ao lado é o do último segmento gravado.',
+      help: t.diagnostics.columns.cameraHelp,
     },
     {
       id: 'bitrate',
-      label: 'taxa',
+      label: t.diagnostics.columns.bitrate,
       value: (c) => c.bitrateKbps || 0,
-      help: 'Taxa de bits que está chegando da câmera agora, medida no fluxo gravado.',
+      help: t.diagnostics.columns.bitrateHelp,
     },
     {
       id: 'disk',
-      label: 'disco',
+      label: t.diagnostics.columns.disk,
       value: (c) => c.diskBytes || 0,
-      help: 'Espaço que as gravações desta câmera ocupam hoje, somando todos os dias em disco, e a cota configurada para ela.',
+      help: t.diagnostics.columns.diskHelp,
     },
     {
       id: 'retained',
-      label: 'retido',
+      label: t.diagnostics.columns.retained,
       value: (c) => retainedMs(c),
       help: t.help.retained,
     },
     {
       id: 'fit',
-      label: 'cabem',
+      label: t.diagnostics.columns.fit,
       value: (c) => c.retainDays || 0,
       help: t.help.fit,
     },
     {
       id: 'reconnects',
-      label: 'reconex.',
+      label: t.diagnostics.columns.reconnects,
       value: (c) => c.reconnects || 0,
-      help: 'Quantas vezes o dwnvr precisou reabrir a conexão desde o início da contagem: a subida do dwnvr, ou o último zerar. Número alto indica enlace instável com a câmera.',
+      help: t.diagnostics.columns.reconnectsHelp,
     },
   ];
 
@@ -292,26 +295,24 @@
     const here = admin ? health.updatedAt : headerHour?.here;
     if (!lido || isNaN(lido) || !here) return null;
     const d = Math.round((here - lido) / 1000);
-    if (Math.abs(d) < 5) return { value: 'igual ao do servidor' };
+    if (Math.abs(d) < 5) return { value: t.browserInfo.clockSame };
+    const by = duration(Math.abs(d) * 1000);
     return {
-      value: `${duration(Math.abs(d) * 1000)} ${d > 0 ? 'adiantado' : 'atrasado'}`,
+      value: d > 0 ? t.browserInfo.clockAhead(by) : t.browserInfo.clockBehind(by),
       alert: true,
     };
   });
 
   const groupsWithClock = $derived(
     groups.map((g) =>
-      g.title === 'Ambiente' && clockDifference
-        ? { ...g, items: [...g.items, { label: 'relógio do aparelho', ...clockDifference }] }
+      g.title === t.browserInfo.environment && clockDifference
+        ? { ...g, items: [...g.items, { label: t.browserInfo.clock, ...clockDifference }] }
         : g,
     ),
   );
 
   function browserText() {
-    const header = [
-      `dwnvr ${build.version || '?'} - diagnóstico do navegador`,
-      new Date().toString(),
-    ];
+    const header = [t.diagnostics.browserReport(build.version || '?'), new Date().toString()];
     return asText(groupsWithClock, header, [`user agent: ${navigator.userAgent}`]);
   }
 
@@ -387,12 +388,12 @@
   function serverText() {
     const collected = serverCollected.replaceAll(' ', ' ');
     const header = [
-      `dwnvr ${build.version || '?'} - diagnóstico do servidor`,
+      t.diagnostics.serverReport(build.version || '?'),
       collected || new Date().toString(),
     ];
     const log = serverLog?.lines.length
       ? [
-          `[Últimos avisos e erros do log: ${serverLog.lines.length} de ${serverLog.total}]`,
+          `[${t.diagnostics.log}: ${t.diagnostics.logCount(serverLog.lines.length, serverLog.total)}]`,
           ...serverLog.lines.map(logLine),
         ]
       : [];
@@ -490,10 +491,10 @@
       id: 'dropped',
       color: 'var(--track-strong)',
       dark: false,
-      label: 'descartada: fila da câmera cheia',
+      label: t.diagnostics.outcomes.dropped,
     },
-    { id: 'inferred', color: 'var(--accent)', dark: true, label: 'olhou, nada novo' },
-    { id: 'object', color: 'var(--ok)', dark: true, label: 'achou objeto' },
+    { id: 'inferred', color: 'var(--accent)', dark: true, label: t.diagnostics.outcomes.inferred },
+    { id: 'object', color: 'var(--ok)', dark: true, label: t.diagnostics.outcomes.object },
     // Light gray, and not another shade of the dark one: a dark gray ends up
     // almost identical to the --track-strong of discarded, and the two pieces blur
     // together. A truly new color does not work either - purple and pink are
@@ -509,11 +510,11 @@
       id: 'waiting',
       color: 'var(--dim)',
       dark: true,
-      label: 'em andamento',
-      help: 'Marcas que ainda não têm resultado: esperando o melhor quadro (até 3 s), esperando a vez na fila, ou em análise agora. O chip da fila e as bolinhas da tabela contam só as que esperam a vez.',
+      label: t.diagnostics.outcomes.waiting,
+      help: t.diagnostics.outcomes.waitingHelp,
       always: true,
     },
-    { id: 'lost', color: 'var(--bad)', dark: true, label: 'não analisadas' },
+    { id: 'lost', color: 'var(--bad)', dark: true, label: t.diagnostics.outcomes.lost },
   ];
 
   // The bar width in pixels, measured by the browser itself. Without it there
@@ -531,11 +532,6 @@
     if (!funnelWidth || !funnel) return false;
     return (p.n / funnel.total) * funnelWidth >= String(p.n).length * 8 + 8;
   }
-
-  // The detector times in seconds with one decimal, and not through
-  // `duration()`: the queue wait is almost always under one second, and it
-  // would round it to "0s".
-  const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')}s`;
 
   // The sum over the cameras. The server sends per camera, and the total is
   // arithmetic the screen does: it is a sum of a few numbers per camera.
@@ -575,9 +571,9 @@
   // "não analisadas" stops being a single lump.
   const unanalyzed = $derived(
     [
-      { n: sum.noVideo, text: 'sem vídeo inteiro para mandar, logo depois de conectar' },
-      { n: sum.rejected, text: 'vídeo corrompido vindo da câmera' },
-      { n: sum.failed, text: 'o detector não respondeu' },
+      { n: sum.noVideo, text: t.diagnostics.noVideo },
+      { n: sum.rejected, text: t.diagnostics.corrupted },
+      { n: sum.failed, text: t.diagnostics.detectorSilent },
     ].filter((x) => x.n > 0),
   );
 
@@ -590,47 +586,46 @@
   // hit rate, and without a value the sorting would throw it anywhere. -1 puts
   // "sem dado" before everyone else in ascending order.
   const detColumns: Columns<DetRow> = [
-    { id: 'name', label: 'câmera', value: (c) => c.name, text: true },
+    { id: 'name', label: t.diagnostics.columns.camera, value: (c) => c.name, text: true },
     {
       id: 'inferences',
-      label: 'olhadas',
+      label: t.diagnostics.detectionColumns.inferences,
       value: (c) => c.inferences,
-      help: 'Marcas de movimento desta câmera que o detector olhou, desde que o dwnvr subiu.',
+      help: t.diagnostics.detectionColumns.inferencesHelp,
     },
     {
       id: 'object',
-      label: 'com objeto',
+      label: t.diagnostics.detectionColumns.object,
       value: (c) => c.object,
-      help: 'Destas, quantas viraram marca de pessoa, veículo ou animal na timeline.',
+      help: t.diagnostics.detectionColumns.objectHelp,
     },
     {
       id: 'hitRate',
-      label: 'acerto',
+      label: t.diagnostics.detectionColumns.hitRate,
       value: (c) => c.hit ?? -1,
-      help: 'A fatia das olhadas que achou algo. Perto de 100% costuma ser cena parada com objeto fixo no quadro, e não qualidade.',
+      help: t.diagnostics.detectionColumns.hitRateHelp,
     },
     {
       id: 'dropped',
-      label: 'descartadas',
+      label: t.diagnostics.detectionColumns.dropped,
       value: (c) => c.dropped,
-      help: 'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
+      help: t.diagnostics.detectionColumns.droppedHelp,
     },
     {
       id: 'lost',
-      label: 'perdidas',
+      label: t.diagnostics.detectionColumns.lost,
       value: (c) => c.lostCount,
-      help: 'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector que não respondeu.',
+      help: t.diagnostics.detectionColumns.lostHelp,
     },
     {
       id: 'queue',
-      label: 'na fila',
+      label: t.diagnostics.detectionColumns.queue,
       // Whoever waits the most comes first; processing breaks ties.
       value: (c) => c.queue.waiting * 2 + (c.queue.busy ? 1 : 0),
       // A getter, and not fixed text: the number of slots comes from the
       // server, and the header rereads the hint when it arrives.
       get help() {
-        const n = detector?.queue.perCamera ?? 2;
-        return `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector está processando agora - essa marca já saiu da fila.`;
+        return t.diagnostics.detectionColumns.queueHelp(detector?.queue.perCamera ?? 2);
       },
     },
   ];
@@ -754,11 +749,11 @@
     {#if health.uptime}
       <div class="card row wrap statusbar small">
         <span class="dot ok"></span>
-        <span class="muted">dwnvr no ar há</span>
+        <span class="muted">{t.diagnostics.appUptime}</span>
         <span class="mono">{duration(health.uptime.appSeconds * 1000)}</span>
         {#if health.uptime.machineSeconds}
           <span class="muted">·</span>
-          <span class="muted">máquina há</span>
+          <span class="muted">{t.diagnostics.machineUptime}</span>
           <span class="mono">{duration(health.uptime.machineSeconds * 1000)}</span>
         {/if}
         <!-- Server time in the server's time zone, and not the browser's: that
@@ -766,7 +761,7 @@
              which is the one that stamps the segment names. -->
         {#if clock}
           <span class="muted">·</span>
-          <span class="muted">horário do servidor</span>
+          <span class="muted">{t.diagnostics.serverTime}</span>
           <span class="mono" title={clock.abbreviation}>{clock.when} {clock.timezone}</span>
         {/if}
       </div>
@@ -775,17 +770,14 @@
     {#if disk}
       <div class="card">
         <div class="row wrap">
-          <strong>Disco</strong>
+          <strong>{t.diagnostics.disk}</strong>
           <span class="spacer"></span>
           <span class="muted small mono"
-            >{bytes(disk.freeBytes)} livres de {bytes(disk.totalBytes)}</span
+            >{t.diagnostics.diskFree(bytes(disk.freeBytes), bytes(disk.totalBytes))}</span
           >
         </div>
 
-        <div
-          class="meter"
-          title="azul: gravações do dwnvr; amarelo: gravações de câmeras removidas; cinza: outros dados"
-        >
+        <div class="meter" title={t.diagnostics.diskBar}>
           <span class="seg dwnvr" style:width="{usedByDwnvr * 100}%"></span>
           <span
             class="seg orphans"
@@ -801,15 +793,14 @@
                leftover recordings without a camera are normal. Whoever deletes
                them is the Cameras screen, not retention. -->
           {#if orphansBytes > 0}
-            <span
-              title="Gravações de câmeras removidas. A retenção não as apaga; apague em Câmeras."
-            >
-              <i class="orphans"></i> câmeras removidas: {bytes(orphansBytes)}
+            <span title={t.diagnostics.orphansHint}>
+              <i class="orphans"></i>
+              {t.diagnostics.orphans(bytes(orphansBytes))}
             </span>
           {/if}
-          <span><i class="others"></i> outros: {bytes(othersBytes)}</span>
+          <span><i class="others"></i> {t.diagnostics.others(bytes(othersBytes))}</span>
           <span class="spacer"></span>
-          <span>mínimo livre: {mbToBytes(disk.minFreeMB)}</span>
+          <span>{t.diagnostics.minFree(mbToBytes(disk.minFreeMB))}</span>
         </div>
       </div>
     {/if}
@@ -817,17 +808,17 @@
     <div class="card row wrap totals">
       <div>
         <span class="big mono">{health.cameras.filter((c) => c.connected).length}</span><br /><span
-          class="muted small">conectadas</span
+          class="muted small">{t.diagnostics.connected}</span
         >
       </div>
       <div>
         <span class="big mono">{kbps(totalKbps)}</span><br /><span class="muted small"
-          >taxa somada</span
+          >{t.diagnostics.totalBitrate}</span
         >
       </div>
       <div>
         <span class="big mono">{bytes(bytesPerDay)}</span><br /><span class="muted small"
-          >por dia</span
+          >{t.diagnostics.perDay}</span
         >
       </div>
     </div>
@@ -838,46 +829,47 @@
     {#if notices.length || health.updatedAt}
       <div class="card notices">
         <div class="row wrap">
-          <strong>Avisos</strong>
+          <strong>{t.diagnostics.notices}</strong>
           {#if notices.length}<span class="muted small mono">{notices.length}</span>{/if}
           <span class="spacer"></span>
           {#if hasReconnection}
             {#if countingSince}
-              <span class="muted small">reconexões contadas desde {when(countingSince, now)}</span>
+              <span class="muted small">{t.diagnostics.countedSince(when(countingSince, now))}</span
+              >
             {/if}
             <button
               class="ghost small"
-              title="Zera a contagem de reconexões de todas as câmeras"
+              title={t.diagnostics.resetHint}
               onclick={() => (confirmingReset = true)}
               disabled={resetting}
             >
-              zerar reconexões
+              {t.diagnostics.reset}
             </button>
           {/if}
         </div>
         {#if resetError}
           <p class="row bad">
-            <span class="dot bad"></span>Não foi possível zerar as reconexões: {resetError}
+            <span class="dot bad"></span>{t.diagnostics.resetFailed(resetError)}
           </p>
         {/if}
         <!-- eslint-disable-next-line svelte/require-each-key -- text only, no per-row state; and two notices can have the same text, which would break the key -->
         {#each notices as a}
           <p class="row {a.level}"><span class="dot {a.level}"></span>{a.text}</p>
         {:else}
-          <p class="row ok"><span class="dot ok"></span>Nenhum problema detectado.</p>
+          <p class="row ok"><span class="dot ok"></span>{t.diagnostics.noProblem}</p>
         {/each}
       </div>
     {/if}
 
     {#if confirmingReset}
       <ConfirmDialog
-        title="Zerar a contagem de reconexões?"
-        confirmLabel="zerar"
+        title={t.diagnostics.resetTitle}
+        confirmLabel={t.diagnostics.resetConfirm}
         onconfirm={resetReconnects}
         oncancel={() => (confirmingReset = false)}
       >
-        Vale para todas as câmeras: a coluna <strong>reconex.</strong> volta a zero e a contagem recomeça
-        agora. Nenhuma conexão cai. Não tem como desfazer.
+        {t.diagnostics.resetExplainBefore}<strong>{t.diagnostics.columns.reconnects}</strong>{t
+          .diagnostics.resetExplainAfter}
       </ConfirmDialog>
     {/if}
 
@@ -885,12 +877,12 @@
          column becomes a chip. Same state and same URL as the desktop header. -->
     {#snippet chipsOrder(cols: readonly ColumnBase[], o: Order, sortedBy: (id: string) => void)}
       <div class="order row wrap small">
-        <span class="muted">ordenar</span>
+        <span class="muted">{t.diagnostics.sort}</span>
         {#each cols as col (col.id)}
           <button
             class="chip"
             class:active={o.col === col.id}
-            aria-label="ordenar por {col.label}"
+            aria-label={t.diagnostics.sortBy(col.label)}
             title={col.help}
             onclick={() => {
               sortedBy(col.id);
@@ -922,7 +914,7 @@
           <button
             class="th"
             class:active={order.col === col.id}
-            aria-label="ordenar por {col.label}"
+            aria-label={t.diagnostics.sortBy(col.label)}
             title={col.help}
             onclick={() => {
               sortBy(col.id);
@@ -949,11 +941,11 @@
             <span class="name">{c.name}</span>
             <!-- Connected but not recording is the treacherous state: the green
                  dot said "all good" while the camera produced nothing. -->
-            {#if c.silent}<span class="chip stopped">não grava</span>
+            {#if c.silent}<span class="chip stopped">{t.diagnostics.notRecording}</span>
             {:else if c.lastSegmentAt}<span class="chip"
                 >{hhmmss(new Date(c.lastSegmentAt).getTime())}</span
               >{/if}
-            {#if c.hasAudio}<span class="chip">áudio</span>{/if}
+            {#if c.hasAudio}<span class="chip">{t.diagnostics.audio}</span>{/if}
           </span>
           <span class="mono">{@render label(columns, order, 'bitrate')}{kbps(c.bitrateKbps)}</span>
           <!-- Usage and quota together, as in the chip on the Cameras screen:
@@ -961,7 +953,7 @@
                this camera. -->
           <span class="mono"
             >{@render label(columns, order, 'disk')}<span class="whole">{bytes(c.diskBytes)}</span>
-            de <span class="whole">{mbToBytes(c.quotaMB)}</span></span
+            {t.diagnostics.of} <span class="whole">{mbToBytes(c.quotaMB)}</span></span
           >
           <!-- The recorded amount goes on its own line, and only with a gap: on
                a camera without failures the cell stays as it always was, and
@@ -969,7 +961,8 @@
           <span class="mono" title={sinceTitle(c)}>
             {@render label(columns, order, 'retained')}{duration(retainedMs(c))}
             {#if recordedWithGap(retainedMs(c), c.recordedMs)}
-              <br /><span class="muted small">{duration(c.recordedMs)} grav.</span>
+              <br /><span class="muted small">{t.diagnostics.recorded(duration(c.recordedMs))}</span
+              >
             {/if}
           </span>
           <span class="mono">{@render label(columns, order, 'fit')}{formatDays(c.retainDays)}</span>
@@ -985,7 +978,7 @@
         {#if health.updatedAt}
           <NoCameras />
         {:else}
-          <p class="empty">sem dados ainda</p>
+          <p class="empty">{t.diagnostics.noData}</p>
         {/if}
       {/if}
     </div>
@@ -1000,28 +993,21 @@
       <div class="card detection">
         <div class="top">
           <div class="row wrap">
-            <strong>Reconhecimento de objetos</strong>
+            <strong>{t.diagnostics.recognition}</strong>
             <span class="spacer"></span>
             <!-- The numbers reset when dwnvr restarts: without saying since
                  when they count, "12 com objeto" is neither a lot nor a little. -->
             {#if health.uptime}
               <span class="muted small"
-                >desde que o dwnvr subiu, há {duration(health.uptime.appSeconds * 1000)}</span
+                >{t.diagnostics.sinceStart(duration(health.uptime.appSeconds * 1000))}</span
               >
             {/if}
             {#if detector}
-              <span
-                class="chip mono"
-                title="marcas esperando a vez agora, e o teto: {detector.queue
-                  .perCamera} por câmera com detecção ligada"
-              >
-                fila {detector.queue.length}/{detector.queue.cap}
+              <span class="chip mono" title={t.diagnostics.queueHint(detector.queue.perCamera)}>
+                {t.diagnostics.queue(detector.queue.length, detector.queue.cap)}
               </span>
-              <span
-                class="chip mono"
-                title="o maior tamanho que a fila já teve desde que o dwnvr subiu"
-              >
-                pico {detector.queue.peak}
+              <span class="chip mono" title={t.diagnostics.peakHint}>
+                {t.diagnostics.peak(detector.queue.peak)}
               </span>
             {/if}
           </div>
@@ -1032,11 +1018,7 @@
                  became an object and what was left without an answer. It is
                  this screen's only way to answer WHY a mark did not become an
                  object without needing prose. -->
-            <div
-              class="funnel"
-              bind:clientWidth={funnelWidth}
-              title="o que aconteceu com cada marca de movimento"
-            >
+            <div class="funnel" bind:clientWidth={funnelWidth} title={t.diagnostics.funnelHint}>
               {#each funnel.clips as p (p.id)}
                 <span
                   class="seg"
@@ -1060,8 +1042,8 @@
             </div>
 
             <div class="row wrap small muted numbers">
-              <span><b class="mono">{funnel.total}</b> marcas de movimento</span>
-              <span><b class="mono">{sum.object}</b> viraram objeto na timeline</span>
+              <span><b class="mono">{funnel.total}</b> {t.diagnostics.motionMarks}</span>
+              <span><b class="mono">{sum.object}</b> {t.diagnostics.becameObject}</span>
               <!-- Two times, not one: analyzing is the detector looking, the
                    wait is how long the mark sat in the queue before it - and
                    that is the one that grows when the device cannot keep up.
@@ -1069,10 +1051,12 @@
                    would say it is instantaneous. -->
               {#if detector?.times.inferenceMs}
                 <span
-                  >analisar leva <b class="mono">{seconds(detector.times.inferenceMs)}</b> por marca</span
+                  >{t.diagnostics.inferenceBefore}<b class="mono"
+                    >{seconds(detector.times.inferenceMs)}</b
+                  >{t.diagnostics.inferenceAfter}</span
                 >
                 <span
-                  >espera de cada marca na fila <b class="mono">{seconds(detector.times.waitMs)}</b
+                  >{t.diagnostics.queueWait}<b class="mono">{seconds(detector.times.waitMs)}</b
                   ></span
                 >
               {/if}
@@ -1080,13 +1064,13 @@
 
             {#if unanalyzed.length}
               <p class="small muted wrap">
-                das {funnel.lostCount} não analisadas:
+                {t.diagnostics.unanalyzed(funnel.lostCount)}
                 {#each unanalyzed as m, i (m.text)}{i ? ' · ' : ' '}<b class="mono">{m.n}</b>
                   {m.text}{/each}
               </p>
             {/if}
           {:else}
-            <p class="small muted wrap">nenhuma marca de movimento desde que o dwnvr subiu</p>
+            <p class="small muted wrap">{t.diagnostics.noMarks}</p>
           {/if}
         </div>
 
@@ -1097,7 +1081,7 @@
               <button
                 class="th"
                 class:active={detOrder.col === col.id}
-                aria-label="ordenar por {col.label}"
+                aria-label={t.diagnostics.sortBy(col.label)}
                 title={col.help}
                 onclick={() => {
                   sortDet(col.id);
@@ -1124,7 +1108,9 @@
               {:else}
                 <span class="c-disabled row">
                   <span class="name">{c.name}</span>
-                  <a class="small" href="#cams?edit={encodeURIComponent(c.id)}">ligar</a>
+                  <a class="small" href="#cams?edit={encodeURIComponent(c.id)}"
+                    >{t.diagnostics.turnOn}</a
+                  >
                 </span>
               {/if}
               <span class="mono" class:zero={!c.inferences}
@@ -1155,15 +1141,12 @@
               <span class="queue-cell">
                 {#if c.enabled}
                   {#if c.queue.busy}
-                    <span
-                      class="processing"
-                      title="o detector está processando uma imagem desta câmera agora"
-                    ></span>
+                    <span class="processing" title={t.diagnostics.busyHint}></span>
                   {/if}
                   <span
                     class="slots"
                     class:full={c.queue.full}
-                    title="{c.queue.waiting} de {c.queue.slots.length} lugares ocupados"
+                    title={t.diagnostics.slotsTaken(c.queue.waiting, c.queue.slots.length)}
                   >
                     {#each c.queue.slots as l, i (i)}<span class="slot {l}"></span>{/each}
                   </span>
@@ -1173,16 +1156,16 @@
           {/snippet}
           {#each detCams.enabledCams as c (c.id)}{@render tableRow(c)}{/each}
           {#if detCams.disabledCams.length}
-            <div class="group small muted">detecção de movimento desligada</div>
+            <div class="group small muted">{t.diagnostics.detectionOff}</div>
             {#each detCams.disabledCams as c (c.id)}{@render tableRow(c)}{/each}
           {/if}
         </div>
         {#if detector}
           <div class="row wrap small muted queue-caption">
-            <span><i class="slot free"></i>lugar livre</span>
-            <span><i class="slot waiting"></i>esperando a vez</span>
-            <span><i class="slot waiting filled"></i>lugares cheios: a próxima é descartada</span>
-            <span><i class="processing"></i>imagem sendo processada pelo detector</span>
+            <span><i class="slot free"></i>{t.diagnostics.slotFree}</span>
+            <span><i class="slot waiting"></i>{t.diagnostics.slotWaiting}</span>
+            <span><i class="slot waiting filled"></i>{t.diagnostics.slotsFull}</span>
+            <span><i class="processing"></i>{t.diagnostics.processing}</span>
           </div>
         {/if}
       </div>
@@ -1193,7 +1176,7 @@
        see. "Copy" is what makes the section useful from afar - the person sends
        the text in a chat instead of describing the phone. -->
   <DiagnosticsCard
-    title="Este navegador"
+    title={t.diagnostics.thisBrowser}
     groups={groupsWithClock}
     bind:isOpen={browserOpened}
     text={browserText}
@@ -1204,7 +1187,7 @@
          "does the machine have the headroom to record?", which the cameras
          table above does not answer - it only shows the consequence. -->
     <DiagnosticsCard
-      title="Este servidor"
+      title={t.diagnostics.thisServer}
       subtitle={serverCollected}
       groups={serverGroups}
       bind:isOpen={serverOpened}
@@ -1214,8 +1197,11 @@
       {#if serverLog}
         <section class="log">
           <p class="title muted">
-            Últimos avisos e erros do log
-            {#if serverLog.total > serverLog.lines.length}({serverLog.lines.length} de {serverLog.total}){/if}
+            {t.diagnostics.log}
+            {#if serverLog.total > serverLog.lines.length}({t.diagnostics.logCount(
+                serverLog.lines.length,
+                serverLog.total,
+              )}){/if}
           </p>
           {#if serverLog.lines.length}
             <ol class="mono small">
@@ -1224,13 +1210,13 @@
               {/each}
             </ol>
           {:else}
-            <p class="muted small">Nenhum desde que o dwnvr subiu.</p>
+            <p class="muted small">{t.diagnostics.logEmpty}</p>
           {/if}
         </section>
       {/if}
     </DiagnosticsCard>
     {#if serverOpened && serverError}
-      <p class="muted small">Não deu para ler o servidor: {serverError}</p>
+      <p class="muted small">{t.diagnostics.serverFailed(serverError)}</p>
     {/if}
 
     <HealthFooter />
@@ -1246,18 +1232,19 @@
       <strong>dwnvr</strong>
       {#if build.version}
         <span class="muted small"
-          ><span class="mono">{build.version}</span>{#if compiledAt}{' · '}compilado em {compiledAt}{/if}{#if build.newOne}{' · '}<a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noopener">{build.newOne} disponível</a
+          ><span class="mono">{build.version}</span
+          >{#if compiledAt}{' · '}{t.diagnostics.compiledAt(
+              compiledAt,
+            )}{/if}{#if build.newOne}{' · '}<a href={RELEASES_URL} target="_blank" rel="noopener"
+              >{t.diagnostics.newVersion(build.newOne)}</a
             >{/if}</span
         >
       {/if}
     </p>
     <div class="links">
-      <a href={REPO_URL} target="_blank" rel="noopener"><GitHubMark />Código no GitHub</a>
-      <a href={RELEASES_URL} target="_blank" rel="noopener">Notas de versão</a>
-      <a href={ISSUES_URL} target="_blank" rel="noopener">Reportar problema</a>
+      <a href={REPO_URL} target="_blank" rel="noopener"><GitHubMark />{t.diagnostics.sourceCode}</a>
+      <a href={RELEASES_URL} target="_blank" rel="noopener">{t.diagnostics.releaseNotes}</a>
+      <a href={ISSUES_URL} target="_blank" rel="noopener">{t.diagnostics.reportProblem}</a>
     </div>
   </div>
 </div>

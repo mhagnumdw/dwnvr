@@ -185,7 +185,7 @@ async function download(url: string) {
   const res = await fetch(url, { priority: 'low' });
   // The body of an error is the API's JSON: trying to decode it as video only
   // spends a <video> to reach the same empty thumbnail.
-  if (!res.ok) throw new Error(`miniatura: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`thumbnail: HTTP ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }
 
@@ -228,7 +228,7 @@ async function decodeWithWebCodecs(buf: Uint8Array, density: number): Promise<Im
       codec = cfg.codec;
     }
   }
-  if (!description || !codec) throw new Error('sem configuração de codec');
+  if (!description || !codec) throw new Error('no codec configuration');
 
   // The mdat is a top-level box, so walking the root level is enough.
   let sample: Uint8Array | null = null;
@@ -241,10 +241,10 @@ async function decodeWithWebCodecs(buf: Uint8Array, density: number): Promise<Im
     }
     o += size;
   }
-  if (!sample) throw new Error('sem mdat');
+  if (!sample) throw new Error('no mdat');
 
   const support = await VideoDecoder.isConfigSupported({ codec, description });
-  if (!support.supported) throw new Error('codec não suportado');
+  if (!support.supported) throw new Error('codec not supported');
 
   return new Promise((resolve, reject) => {
     let done = false;
@@ -304,12 +304,12 @@ async function decodeWithVideoElement(buf: Uint8Array<ArrayBuffer>, density: num
       v.addEventListener(
         'error',
         () => {
-          rej(new Error('miniatura ilegível'));
+          rej(new Error('unreadable thumbnail'));
         },
         { once: true },
       );
       setTimeout(() => {
-        rej(new Error('tempo esgotado'));
+        rej(new Error('timed out'));
       }, 8000);
     });
     return await frameOf(v, density);

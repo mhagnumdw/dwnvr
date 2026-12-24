@@ -4,8 +4,8 @@ O índice do plano da 1.0.0: em que ponto está cada etapa. O porquê da ordem e
 as decisões que valem para todas estão no [plano.md](plano.md); o estudo de
 cada atividade, no arquivo dela.
 
-**Agora (04/12/2026):** a Etapa 5 (i18n) está em andamento, na branch `i18n`,
-com as decisões e os passos no [i18n.md](i18n.md). A Etapa 3 (temas) saiu na
+**Agora (24/12/2026):** a Etapa 5 (i18n) está em andamento, com as telas prontas
+e as decisões e os passos no [i18n.md](i18n.md). A Etapa 3 (temas) saiu na
 [v0.17.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.17.0), e a Etapa 4
 (paleta customizável) saiu da 1.0.0. O guia de
 atualização da conversão (Etapa 2) está em
@@ -75,7 +75,7 @@ próxima, em andamento ou concluída, com a data.
 - [x] **Etapa 4 - paleta customizável**: fora da 1.0.0, por decisão do mantenedor em 28/11/2026; fica no [TODO](../TODO_custom-palette.md) ([paleta.md](paleta.md) tem o estudo)
 - [ ] **Etapa 5 - i18n, pt-BR e en-US**: em andamento desde 04/12/2026, decisões tomadas ([i18n.md](i18n.md))
   - [x] O mecanismo e os dois catálogos: PR #108, em 04/12/2026
-  - [ ] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, em 04/12/2026
+  - [x] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, no PR #110; Usuários, Diagnóstico, Minha conta e Convite, em 24/12/2026
   - [ ] As mensagens do servidor
   - [ ] Os e-mails
   - [ ] Datas, números e plural: o mecanismo no PR #108; segue tela a tela

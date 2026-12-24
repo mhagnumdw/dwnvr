@@ -5,6 +5,8 @@
 // The criterion for what goes in is explaining a defect the app can have -
 // layout, video, clock, storage. It is not an inventory of the device.
 
+import { t } from './i18n/language.ts';
+
 // What only some browsers have, and TypeScript's lib.dom doesn't declare yet.
 // Hence everything is optional: the question here is precisely whether it
 // exists.
@@ -68,7 +70,7 @@ function uaBrowser(ua: string) {
     const m = re.exec(ua);
     if (m?.[1]) return `${name} ${m[1]}`;
   }
-  return 'desconhecido';
+  return t.browserInfo.unknown;
 }
 
 function uaSystem(ua: string) {
@@ -79,7 +81,7 @@ function uaSystem(ua: string) {
   if (ua.includes('Windows')) return 'Windows';
   if (ua.includes('Mac OS X')) return 'macOS';
   if (ua.includes('Linux')) return 'Linux';
-  return 'desconhecido';
+  return t.browserInfo.unknown;
 }
 
 // appInstalled says whether the page runs as the installed app (PWA), in its
@@ -93,9 +95,9 @@ export function appInstalled() {
 // engine, with a different version, and not the Chrome the person thinks they
 // are using.
 function whereRuns(ua: string) {
-  if (ua.includes('; wv)')) return 'WebView de outro app';
-  if (appInstalled()) return 'app instalado (PWA)';
-  return 'aba do navegador';
+  if (ua.includes('; wv)')) return t.browserInfo.webview;
+  if (appInstalled()) return t.browserInfo.installed;
+  return t.browserInfo.browserTab;
 }
 
 // The real text scale, measured and not read. Android's large font reaches
@@ -139,21 +141,21 @@ function storageOk() {
 // answer tells apart "couldn't because it's http" from "the browser doesn't
 // report it".
 async function model() {
-  if (!isSecureContext) return 'indisponível (http)';
+  if (!isSecureContext) return t.browserInfo.noModelHttp;
   const uad = navigator.userAgentData;
-  if (!uad?.getHighEntropyValues) return 'o navegador não informa';
+  if (!uad?.getHighEntropyValues) return t.browserInfo.noModel;
   try {
     const v = await uad.getHighEntropyValues(['model']);
     // Desktop answers an empty model, and not an absent one.
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- empty also falls back to the text
-    return v.model || 'o navegador não informa';
+    return v.model || t.browserInfo.noModel;
   } catch {
-    return 'o navegador não informa';
+    return t.browserInfo.noModel;
   }
 }
 
-function sim(v: boolean) {
-  return v ? 'sim' : 'não';
+function yesNo(v: boolean) {
+  return v ? t.browserInfo.yes : t.browserInfo.no;
 }
 
 // collect returns groups of items { label, value, alert? }. `alert` flags a
@@ -166,21 +168,26 @@ export async function collect(): Promise<CardGroup[]> {
   const connection = navigator.connection;
 
   const identity: CardItem[] = [
-    { label: 'navegador', value: uaBrowser(ua) },
-    { label: 'sistema', value: uaSystem(ua) },
-    { label: 'aparelho', value: await model() },
-    { label: 'rodando em', value: whereRuns(ua), alert: ua.includes('; wv)') },
+    { label: t.browserInfo.browser, value: uaBrowser(ua) },
+    { label: t.browserInfo.system, value: uaSystem(ua) },
+    { label: t.browserInfo.device, value: await model() },
+    { label: t.browserInfo.runningIn, value: whereRuns(ua), alert: ua.includes('; wv)') },
   ];
 
   const screenInfo: CardItem[] = [
-    { label: 'área da página', value: `${innerWidth} × ${innerHeight}` },
+    { label: t.browserInfo.pageArea, value: `${innerWidth} × ${innerHeight}` },
     ...(vv && (Math.round(vv.width) !== innerWidth || Math.round(vv.height) !== innerHeight)
-      ? [{ label: 'área visível', value: `${Math.round(vv.width)} × ${Math.round(vv.height)}` }]
+      ? [
+          {
+            label: t.browserInfo.visibleArea,
+            value: `${Math.round(vv.width)} × ${Math.round(vv.height)}`,
+          },
+        ]
       : []),
-    { label: 'densidade de pixels', value: `${devicePixelRatio}×` },
+    { label: t.browserInfo.pixelDensity, value: `${devicePixelRatio}×` },
     // Safari before 16.4 doesn't have screen.orientation.
     {
-      label: 'orientação',
+      label: t.browserInfo.orientation,
       value:
         'orientation' in screen
           ? screen.orientation.type
@@ -190,57 +197,62 @@ export async function collect(): Promise<CardGroup[]> {
     },
     // Above 115% the layout, calibrated at 15px, starts wrapping lines where it
     // didn't before.
-    { label: 'escala do texto', value: `${Math.round(scale * 100)}%`, alert: scale > 1.15 },
-    { label: 'toque', value: sim(matchMedia('(pointer: coarse)').matches) },
+    { label: t.browserInfo.textScale, value: `${Math.round(scale * 100)}%`, alert: scale > 1.15 },
+    { label: t.browserInfo.touch, value: yesNo(matchMedia('(pointer: coarse)').matches) },
     {
-      label: 'tema do sistema',
-      value: matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro',
+      label: t.browserInfo.systemTheme,
+      value: matchMedia('(prefers-color-scheme: light)').matches
+        ? t.browserInfo.light
+        : t.browserInfo.dark,
     },
     ...(matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? [{ label: 'animações', value: 'reduzidas' }]
+      ? [{ label: t.browserInfo.animations, value: t.browserInfo.reduced }]
       : []),
   ];
 
   const video: CardItem[] = [
-    { label: 'MediaSource', value: sim(hasMSE), alert: !hasMSE },
-    { label: 'WebRTC', value: sim('RTCPeerConnection' in window) },
+    { label: 'MediaSource', value: yesNo(hasMSE), alert: !hasMSE },
+    { label: 'WebRTC', value: yesNo('RTCPeerConnection' in window) },
     ...CODECS.map((c) => {
       const ok = hasMSE && supports(`video/mp4; codecs="${c.id}"`);
-      return { label: c.label, value: sim(ok), alert: !ok && c.id === 'avc1.640029' };
+      return { label: c.label, value: yesNo(ok), alert: !ok && c.id === 'avc1.640029' };
     }),
   ];
 
   const storage = storageOk();
   const environment: CardItem[] = [
-    { label: 'endereço seguro (https)', value: sim(isSecureContext) },
+    { label: t.browserInfo.secure, value: yesNo(isSecureContext) },
     {
-      label: 'armazenamento local',
-      value: storage ? 'ok' : 'bloqueado',
+      label: t.browserInfo.localStorage,
+      value: storage ? 'ok' : t.browserInfo.blocked,
       alert: !storage,
     },
-    { label: 'fuso', value: Intl.DateTimeFormat().resolvedOptions().timeZone || '?' },
-    { label: 'idioma', value: navigator.language },
+    {
+      label: t.browserInfo.timezone,
+      value: Intl.DateTimeFormat().resolvedOptions().timeZone || '?',
+    },
+    { label: t.browserInfo.language, value: navigator.language },
     ...(navigator.deviceMemory
-      ? [{ label: 'memória', value: `${navigator.deviceMemory} GB` }]
+      ? [{ label: t.browserInfo.memory, value: `${navigator.deviceMemory} GB` }]
       : []),
     ...(navigator.hardwareConcurrency
-      ? [{ label: 'núcleos', value: String(navigator.hardwareConcurrency) }]
+      ? [{ label: t.browserInfo.cores, value: String(navigator.hardwareConcurrency) }]
       : []),
     ...(connection?.effectiveType
       ? [
           {
-            label: 'rede',
-            value: connection.effectiveType + (connection.saveData ? ', economia de dados' : ''),
+            label: t.browserInfo.network,
+            value: connection.effectiveType + (connection.saveData ? t.browserInfo.saveData : ''),
           },
         ]
       : []),
   ];
 
   return [
-    { title: 'Identidade', items: identity },
-    { title: 'Tela', items: screenInfo },
-    { title: 'Vídeo', items: video },
-    { title: 'Ambiente', items: environment },
+    { title: t.browserInfo.identity, items: identity },
+    { title: t.browserInfo.screen, items: screenInfo },
+    { title: t.browserInfo.video, items: video },
+    { title: t.browserInfo.environment, items: environment },
   ];
 }
 
