@@ -10,7 +10,8 @@
   grid only draws the coverage.
 -->
 <script lang="ts">
-  import { DAYS, fullHour, whole, dayName, clipsOfHour } from '../lib/weekGrid.ts';
+  import { t } from '../lib/i18n/language.ts';
+  import { weekdays, fullHour, whole, dayName, clipsOfHour } from '../lib/weekGrid.ts';
   import type { Coverage } from '../lib/weekGrid.ts';
   import { hourOfMinute } from '../lib/format.ts';
 
@@ -26,17 +27,19 @@
 
   const HOURS = [...Array(24).keys()];
   const hh = (n: number) => String(n).padStart(2, '0');
+  // "22h": the hour as the hints write it.
+  const hour = (n: number) => t.scheduleGrid.hour(hh(n));
   // The hours 06, 12 and 18 open a gap: the eye finds morning, afternoon and
   // night without counting little squares.
   const quarto = (h: number) => h === 6 || h === 12 || h === 18;
 
   function condition(ps: [number, number][], h: number) {
-    if (!ps.length) return 'livre';
-    if (whole(ps)) return 'marcada';
-    const clips = ps.map(
-      ([a, b]) => `das ${hourOfMinute(h * 60 + a)} às ${hourOfMinute(h * 60 + b)}`,
+    if (!ps.length) return t.scheduleGrid.free;
+    if (whole(ps)) return t.scheduleGrid.marked;
+    const clips = ps.map(([a, b]) =>
+      t.scheduleGrid.clip(hourOfMinute(h * 60 + a), hourOfMinute(h * 60 + b)),
     );
-    return `marcada ${clips.join(' e ')}`;
+    return t.scheduleGrid.markedClips(clips);
   }
 
   // The marked piece of a half hour, at its position. A single minute would
@@ -62,7 +65,7 @@
   }
 
   const cells = $derived(
-    DAYS.map((_, d) =>
+    weekdays().map((_, d) =>
       HOURS.map((h) => {
         const ps = clipsOfHour(coverage, d, h);
         const full = whole(ps);
@@ -101,13 +104,11 @@
   // drag will mark. When null, the instruction.
   let info = $state<{ strong: string; rest: string } | null>(null);
   const instruction = () =>
-    matchMedia('(pointer: coarse)').matches
-      ? 'Toque numa hora para marcar ou desmarcar. O dia e a hora nas bordas marcam a coluna ou a linha inteira.'
-      : 'Clique numa hora para marcar ou desmarcar, ou arraste para um bloco. O dia e a hora nas bordas marcam a linha ou a coluna inteira.';
+    matchMedia('(pointer: coarse)').matches ? t.scheduleGrid.touchHelp : t.scheduleGrid.mouseHelp;
 
   const cellInfo = (d: number, h: number) => {
     info = {
-      strong: `${dayName(d, true)}, ${hh(h)}h`,
+      strong: `${dayName(d, true)}, ${hour(h)}`,
       rest: ` · ${condition(cells[d]?.[h]?.ps ?? [], h)}`,
     };
   };
@@ -116,14 +117,17 @@
     if (!drag) return;
     const [d0, d1] = [Math.min(drag.d0, drag.d1), Math.max(drag.d0, drag.d1)];
     const [h0, h1] = [Math.min(drag.h0, drag.h1), Math.max(drag.h0, drag.h1)];
-    const days = d0 === d1 ? dayName(d0) : `${dayName(d0)} a ${dayName(d1)}`;
-    const hours = h0 === h1 ? `${hh(h0)}h` : `${hh(h0)}h a ${hh(h1)}h`;
-    info = { strong: drag.mark ? 'marcando' : 'desmarcando', rest: ` ${days} · ${hours}` };
+    const days = d0 === d1 ? dayName(d0) : t.schedules.span(dayName(d0), dayName(d1));
+    const hours = h0 === h1 ? hour(h0) : t.schedules.span(hour(h0), hour(h1));
+    info = {
+      strong: drag.mark ? t.scheduleGrid.marking : t.scheduleGrid.unmarking,
+      rest: ` ${days} · ${hours}`,
+    };
   }
 
   function paint(d0: number, h0: number, d1: number, h1: number, mark: boolean) {
     onpaint(d0, h0, d1, h1, mark);
-    info = { strong: 'A lista foi refeita pela grade', rest: ' · cada dia com as horas dele' };
+    info = { strong: t.scheduleGrid.redone, rest: ` · ${t.scheduleGrid.redoneHow}` };
   }
 
   function cellOf(target: EventTarget | null) {
@@ -197,7 +201,7 @@
 <div
   class="grid"
   role="application"
-  aria-label="as horas da semana"
+  aria-label={t.scheduleGrid.grid}
   onpointerdown={press}
   onpointermove={move}
   onpointerup={release}
@@ -218,11 +222,11 @@
       style:--col-h={h + 2}
       style:--row-v={h + 2}
       style:--col-v="1"
-      title="{hh(h)}h de todos os dias"
+      title={t.scheduleGrid.hourAllDays(hour(h))}
       onclick={() => paint(0, h, 6, h, !fullHourAllDay[h])}>{hh(h)}</button
     >
   {/each}
-  {#each DAYS as name, d (d)}
+  {#each weekdays() as name, d (d)}
     <button
       type="button"
       class="rot d"
@@ -231,7 +235,7 @@
       style:--col-h="1"
       style:--row-v="1"
       style:--col-v={d + 2}
-      title="{dayName(d, true)}: o dia inteiro"
+      title={t.scheduleGrid.wholeDay(dayName(d, true))}
       onclick={() => paint(d, 0, d, 23, !fullDay[d])}>{name}</button
     >
     {#each cells[d] ?? [] as c, h (h)}
@@ -250,7 +254,7 @@
         style:--clips={c.partial ? clips(c.ps) : null}
         data-d={d}
         data-h={h}
-        title="{dayName(d, true)}, {hh(h)}h · {condition(c.ps, h)}"
+        title="{dayName(d, true)}, {hour(h)} · {condition(c.ps, h)}"
       ></div>
     {/each}
   {/each}

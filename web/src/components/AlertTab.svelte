@@ -8,6 +8,7 @@
   on save, because "save" is its own; the reason comes back here in `error`.
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import type { CameraAlert, EmailAlert, CameraArea, AlertWhere } from '../lib/api.ts';
   import { since } from '../lib/notices.ts';
   import { FAMILIES, FAMILY_NAMES, iconURL, pageColor } from '../lib/icons.ts';
@@ -90,26 +91,17 @@
   const noSmtp = $derived(!!byEmail?.missing?.includes('smtp'));
   // The missing smtp section, or the rejected one, with the reason the boot
   // gave, and whatever else is missing for the alert to go out by email.
-  const smtpDisabled = $derived(
-    (byEmail?.smtpError
-      ? `${byEmail.smtpError}. Com a seção smtp consertada`
-      : 'falta a seção smtp no dwnvr.yaml. Com ela') +
-      (noList
-        ? ' e a lista alerts.email.to, o alerta sai por e-mail.'
-        : ', o alerta sai por e-mail para a lista alerts.email.to.'),
-  );
-  const nAddresses = $derived(
-    `${addresses.length} ${addresses.length === 1 ? 'endereço' : 'endereços'}`,
-  );
+  const smtpDisabled = $derived(t.alertTab.emailOff(byEmail?.smtpError ?? '', noList));
+  const nAddresses = $derived(t.alertTab.addresses(addresses.length));
 </script>
 
 <label class="check">
   <input type="checkbox" checked={isEnabled} onchange={(e) => enable(e.currentTarget.checked)} />
-  Avisar quando detectar
+  {t.alertTab.enable}
 </label>
 
 <div class="body" class:disabled={!isEnabled} inert={!isEnabled}>
-  <div class="families" role="group" aria-label="famílias que avisam">
+  <div class="families" role="group" aria-label={t.alertTab.families}>
     {#each FAMILY_NAMES as f (f)}
       {@const on = families.includes(f)}
       <button
@@ -125,7 +117,7 @@
     {/each}
   </div>
 
-  <div class="where" role="radiogroup" aria-label="onde">
+  <div class="where" role="radiogroup" aria-label={t.alertTab.where}>
     <label class="check">
       <input
         type="radio"
@@ -133,7 +125,7 @@
         checked={where === 'all'}
         onchange={() => chooseWhere('all')}
       />
-      em qualquer lugar da imagem
+      {t.alertTab.anywhere}
     </label>
     <label class="check" class:without={!areas.length}>
       <input
@@ -143,12 +135,12 @@
         disabled={!areas.length}
         onchange={() => chooseWhere('areas')}
       />
-      só nas áreas marcadas
+      {t.alertTab.inAreas}
     </label>
     {#if !areas.length}
-      <small class="muted">Desenhe as áreas na aba Áreas para escolher onde o alerta vale.</small>
+      <small class="muted">{t.alertTab.drawAreasFirst}</small>
     {:else if where === 'areas'}
-      <div class="tiles" role="group" aria-label="áreas do alerta">
+      <div class="tiles" role="group" aria-label={t.alertTab.areas}>
         {#each areas as a, i (a.id ?? `new-${i}`)}
           {@const on = !!a.id && checkedList.includes(a.id)}
           <AreaTile
@@ -174,36 +166,34 @@
   />
 
   <div class="destination">
-    <div class="title">Para onde vai</div>
+    <div class="title">{t.alertTab.destination}</div>
     {#if addresses.length && byEmail?.failingSince}
       <p class="failing">
-        Por e-mail, para {nAddresses}, mas falhando {since(byEmail.failingSince, Date.now())}: {byEmail.error}.
+        {t.alertTab.failing(
+          nAddresses,
+          since(byEmail.failingSince, Date.now()),
+          byEmail.error ?? '',
+        )}
       </p>
-      <p class="muted">E fica marcado na detecção (filtro "só alertas").</p>
+      <p class="muted">{t.alertTab.alsoMarked}</p>
     {:else if addresses.length}
       <div>
-        Por e-mail, para {nAddresses}:
+        {t.alertTab.byEmailTo(nAddresses)}
         <ul class="addresses">
           {#each addresses as e (e)}<li>{e}</li>{/each}
         </ul>
       </div>
-      <p class="muted">E fica marcado na detecção (filtro "só alertas").</p>
+      <p class="muted">{t.alertTab.alsoMarked}</p>
     {:else}
-      <p>Só fica marcado na detecção (filtro "só alertas").</p>
+      <p>{t.alertTab.onlyMarked}</p>
       {#if noSmtp}
-        <small class="muted">O e-mail do dwnvr está desligado: {smtpDisabled}</small>
+        <small class="muted">{smtpDisabled}</small>
       {:else if noList}
-        <small class="muted">
-          Para receber por e-mail, ponha os endereços em alerts.email.to no dwnvr.yaml e reinicie o
-          dwnvr.
-        </small>
+        <small class="muted">{t.alertTab.noList}</small>
       {/if}
     {/if}
   </div>
-  <small class="limit">
-    Ficar sem aviso não quer dizer que não veio ninguém: o alerta só sai do que a detecção marcar, e
-    ela não pega toda chegada.
-  </small>
+  <small class="limit">{t.alertTab.limit}</small>
 </div>
 
 {#if error}<p class="small error" role="alert">{error}</p>{/if}

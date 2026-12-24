@@ -24,7 +24,6 @@
     timezoneClock,
     recordedWithGap,
   } from '../lib/format.ts';
-  import { HELP_RETAINED, HELP_FIT } from '../lib/help.ts';
   import { noticesOf, serverNow, when } from '../lib/notices.ts';
   import NoCameras from '../components/NoCameras.svelte';
   import { collect, asText } from '../lib/browser.ts';
@@ -36,7 +35,7 @@
   import GitHubMark from '../components/GitHubMark.svelte';
   import Icon from '../components/Icon.svelte';
   import HealthFooter from '../components/HealthFooter.svelte';
-  import { language } from '../lib/i18n/language.ts';
+  import { language, t } from '../lib/i18n/language.ts';
 
   // A table column: it knows how to extract the value that sorts it. Text goes
   // through the collator; numbers, through subtraction.
@@ -152,13 +151,13 @@
       id: 'retained',
       label: 'retido',
       value: (c) => retainedMs(c),
-      help: HELP_RETAINED,
+      help: t.help.retained,
     },
     {
       id: 'fit',
       label: 'cabem',
       value: (c) => c.retainDays || 0,
-      help: HELP_FIT,
+      help: t.help.fit,
     },
     {
       id: 'reconnects',

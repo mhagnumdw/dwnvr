@@ -6,21 +6,31 @@
 // only draws the area and sends it in the query.
 
 import { tokenColor } from './theme.svelte.ts';
+import { t } from './i18n/language.ts';
 
 export type Point = [x: number, y: number];
 
 // The rules, with the JSON and query value (en-US), the name and the icon on
-// the screen.
+// the screen. The name and the hint are getters: this module loads before the
+// catalog does.
 export const RULES = {
   foot: {
-    name: 'pisa',
+    get name() {
+      return t.areaRules.foot;
+    },
     icon: 'ruleStepsOn',
-    hint: 'conta o pé: o meio da borda de baixo da caixa tem de estar dentro. Desenhe a área no chão.',
+    get hint() {
+      return t.areaRules.footHint;
+    },
   },
   touch: {
-    name: 'encosta',
+    get name() {
+      return t.areaRules.touch;
+    },
     icon: 'ruleTouches',
-    hint: 'basta a caixa tocar a área. Pega também quem só passa na frente dela.',
+    get hint() {
+      return t.areaRules.touchHint;
+    },
   },
 } as const;
 export type Rule = keyof typeof RULES;

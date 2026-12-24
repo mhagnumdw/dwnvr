@@ -16,6 +16,7 @@
   bell in the thumbnail corner (`alert`).
 -->
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import type { CameraArea } from '../lib/api.ts';
   import { RULES, DEFAULT_RULE } from '../lib/area.ts';
   import Icon from './Icon.svelte';
@@ -44,7 +45,7 @@
   class:show-only={!onclick}
   role={onclick ? undefined : 'img'}
   aria-pressed={onclick ? on : undefined}
-  aria-label="{area.name}, regra {rule.name}"
+  aria-label={t.areaRules.label(area.name, rule.name)}
   data-toque-longo
   {onclick}
 >

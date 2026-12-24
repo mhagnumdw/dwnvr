@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n/language.ts';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import {
     cameras,
@@ -31,7 +32,7 @@
     recordedWithGap,
     hourOfMinute,
   } from '../lib/format.ts';
-  import { HELP_RETAINED, HELP_FIT, HELP_SENSITIVITY, LEVELS, level } from '../lib/help.ts';
+  import { LEVELS, level } from '../lib/help.ts';
   import Modal from '../components/Modal.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import NoCameras from '../components/NoCameras.svelte';
@@ -93,13 +94,15 @@
   // Turning marking off deletes nothing.
   const withDetection = $derived(!!editing?.detect && !!cameras.detector);
   const TABS = $derived([
-    { id: 'recording', label: 'Gravação' },
-    { id: 'detection', label: 'Detecção' },
+    { id: 'recording', label: t.cameras.tabs.recording },
+    { id: 'detection', label: t.cameras.tabs.detection },
     {
       id: 'areas',
-      label: editing?.areas?.length ? `Áreas (${editing.areas.length})` : 'Áreas',
+      label: editing?.areas?.length
+        ? t.cameras.areasCount(editing.areas.length)
+        : t.cameras.tabs.areas,
     },
-    { id: 'alert', label: 'Alerta' },
+    { id: 'alert', label: t.cameras.tabs.alert },
   ]);
   let tab = $state('recording');
   // When registering, the footer walks through the tabs one by one and "salvar"
@@ -245,9 +248,9 @@
   // tab lists them ("todo dia · 12:30 às 13:59").
   function alertWhereOnCard(cam: RegisteredCamera) {
     const ids = cam.alert?.areas ?? [];
-    if (!ids.length) return 'em qualquer lugar da imagem';
+    if (!ids.length) return t.alertTab.anywhere;
     const names = (cam.areas ?? []).filter((a) => a.id && ids.includes(a.id)).map((a) => a.name);
-    return `só em ${names.join(', ')}`;
+    return t.cameras.onlyIn(names.join(', '));
   }
   // The bell on the thumbnail: the area is among those of the enabled alert. An
   // alert on the whole image marks none, because it doesn't depend on an area.
@@ -255,7 +258,7 @@
     !!cam.alert?.enabled && !!a.id && !!cam.alert.areas?.includes(a.id);
   function alertWhenOnCard(hs: AlertSchedule[] | undefined) {
     const validItems = fromServer(hs).filter(valid);
-    if (!validItems.length) return 'a qualquer hora';
+    if (!validItems.length) return t.cameras.anyTime;
     return validItems
       .map((h) => `${daysSummary(h.days)} · ${hoursSummary(h.from, h.to)}`)
       .join('; ');
@@ -347,7 +350,7 @@
     const blob = await new Promise<Blob | null>((r) => {
       c.toBlob(r, 'image/jpeg', 0.9);
     });
-    if (!blob) throw new Error('não deu para guardar o quadro');
+    if (!blob) throw new Error(t.cameras.frameStoreFailed);
     return URL.createObjectURL(blob);
   }
 
@@ -367,14 +370,13 @@
     // The new camera hasn't recorded yet, and the server doesn't even know it.
     if (newItem) {
       q.fetching = false;
-      q.error =
-        'Esta câmera ainda não gravou nada. Salve, e depois do primeiro minuto de gravação volte aqui, em editar, na aba Áreas, para desenhar sobre a imagem dela.';
+      q.error = t.cameras.noRecordingYet;
       return;
     }
     try {
-      const t = await lastSegment(cam);
-      if (t === null) throw new Error('esta câmera ainda não tem gravação para desenhar em cima');
-      const bmp = await fullFrame(cam, t);
+      const last = await lastSegment(cam);
+      if (last === null) throw new Error(t.cameras.noRecordingToDraw);
+      const bmp = await fullFrame(cam, last);
       const ratio = bmp.width / bmp.height;
       const url = await frameUrl(bmp).finally(() => {
         bmp.close();
@@ -384,7 +386,7 @@
         return;
       }
       if (q.url) URL.revokeObjectURL(q.url);
-      q.t = t;
+      q.t = last;
       q.url = url;
       q.ratio = ratio;
     } catch (e) {
@@ -413,7 +415,8 @@
   });
   onDestroy(releaseFrame);
 
-  const frameCaption = (t: number | null) => (t === null ? '' : `quadro de ${ddmm(t)}, ${hhmm(t)}`);
+  const frameCaption = (ms: number | null) =>
+    ms === null ? '' : t.cameras.frameOf(ddmm(ms), hhmm(ms));
 
   // The editor comes in a separate chunk, as in Detections.
   let AreaEditor = $state<typeof AreaEditorT | null>(null);
@@ -532,16 +535,12 @@
   function missingInAlert() {
     const al = editing?.alert;
     if (!withDetection || !al?.enabled) return '';
-    if (!al.families?.length) return 'Marque ao menos uma família para o alerta.';
-    if (alertWhere === 'areas' && !al.areas?.length)
-      return 'Marque ao menos uma área para o alerta, ou escolha em qualquer lugar da imagem.';
+    if (!al.families?.length) return t.cameras.needFamily;
+    if (alertWhere === 'areas' && !al.areas?.length) return t.cameras.needArea;
     if (limitSchedules) {
-      if (alertSchedules.some((h) => !valid(h)))
-        return 'Há um horário sem dia, sem hora ou com o "Até" que não fica depois do "De": corrija ou remova.';
-      if (!alertSchedules.length)
-        return 'Marque ao menos um horário, ou desmarque "Limitar o alerta a alguns horários".';
-      if (alertSchedules.length > MAX_SCHEDULES)
-        return `São até ${MAX_SCHEDULES} horários por câmera: junte ou remova alguns.`;
+      if (alertSchedules.some((h) => !valid(h))) return t.cameras.badSchedule;
+      if (!alertSchedules.length) return t.cameras.needSchedule;
+      if (alertSchedules.length > MAX_SCHEDULES) return t.cameras.tooManySchedules(MAX_SCHEDULES);
     }
     return '';
   }
@@ -577,7 +576,7 @@
       // so this is the same one that was sent.
       formError =
         e instanceof DOMException && e.name === 'TimeoutError'
-          ? `O servidor não respondeu em ${SAVE_TIMEOUT_MS / 1000} s. Confira a lista antes de tentar de novo: o salvar pode ter chegado.`
+          ? t.cameras.saveTimeout(SAVE_TIMEOUT_MS / 1000)
           : messageOf(e);
     } finally {
       saving = false;
@@ -683,15 +682,15 @@
        can't claim the registered cameras are still recording. -->
   {#if cameras.go2rtcError && !cameras.error}
     <p class="card warnbox small">
-      Não foi possível falar com o go2rtc: {cameras.go2rtcError}<br />
-      As câmeras já cadastradas continuam gravando, mas não dá para descobrir novas.
+      {t.cameras.go2rtcUnreachable(cameras.go2rtcError)}<br />
+      {t.cameras.stillRecording}
     </p>
   {/if}
 
   <!-- Without this, the first load that fails left the list empty and the
        screen said "nenhuma câmera cadastrada", which is false. -->
   {#if cameras.error}
-    <p class="card errbox small">Não deu para carregar as câmeras: {cameras.error}</p>
+    <p class="card errbox small">{t.common.camerasLoadFailed(cameras.error)}</p>
   {/if}
 
   {#if error}<p class="card errbox small">{error}</p>{/if}
@@ -711,27 +710,33 @@
                from the other two and from the corner where the thumb expects to
                find it. -->
           <div class="row actions">
-            <button class="ghost small" onclick={() => edit(cam)}>editar</button>
+            <button class="ghost small" onclick={() => edit(cam)}>{t.cameras.edit}</button>
             <!-- Full label: just "gravações" would read as "see the recordings". -->
             <button class="ghost small danger" onclick={() => (deleting = cameraTarget(cam))}>
-              apagar gravações
+              {t.cameras.deleteRecordings}
             </button>
-            <button class="ghost small danger" onclick={() => openRemoval(cam)}>remover</button>
+            <button class="ghost small danger" onclick={() => openRemoval(cam)}
+              >{t.cameras.remove}</button
+            >
           </div>
         </div>
 
         <div class="row wrap chips">
-          {#if !cam.enabled}<span class="chip">desabilitada</span>{/if}
+          {#if !cam.enabled}<span class="chip">{t.cameras.disabled}</span>{/if}
           <span class="chip">{st?.videoCodec ?? '-'}</span>
           <span class="chip">{resolution(st?.width, st?.height)}</span>
-          <span class="chip">áudio: {cam.audio}</span>
+          <span class="chip">{t.cameras.audioChip(cam.audio ?? '')}</span>
           {#if cam.detect}
-            <span class="chip" title={HELP_SENSITIVITY}>
-              movimento: {level(cam.detectSensitivity)?.label ?? cam.detectSensitivity}
+            <span class="chip" title={t.help.sensitivity}>
+              {t.cameras.motionChip(
+                level(cam.detectSensitivity)?.label ?? cam.detectSensitivity ?? '',
+              )}
             </span>
           {/if}
           <span class="chip">{kbps(st?.bitrateKbps)}</span>
-          <span class="chip">{bytes(st?.diskBytes ?? 0)} de {mbToBytes(cam.quotaMB)}</span>
+          <span class="chip"
+            >{t.cameras.usage(bytes(st?.diskBytes ?? 0), mbToBytes(cam.quotaMB))}</span
+          >
           <!-- The "retido / cabem" pair is what makes the quota understandable:
                the first is the past that exists, the second is what it still
                has room for. Alone, each one misleads. The explanation is the
@@ -744,13 +749,18 @@
             {@const since = new Date(st.oldestSegmentAt)}
             {@const retained = Date.now() - since.getTime()}
             {@const recorded = recordedWithGap(retained, st.recordedMs)}
-            <span class="chip retained" title="{HELP_RETAINED} Desde {ddmm(since.getTime())}">
-              retido: {duration(retained)}{#if recorded}
-                · gravado {duration(recorded)}{/if}
+            <span
+              class="chip retained"
+              title="{t.help.retained} {t.cameras.since(ddmm(since.getTime()))}"
+            >
+              {t.cameras.retained(duration(retained))}{#if recorded}
+                · {t.cameras.recorded(duration(recorded))}{/if}
             </span>
           {/if}
           {#if st?.retainDays}
-            <span class="chip retain" title={HELP_FIT}>cabem ≈ {formatDays(st.retainDays)}</span>
+            <span class="chip retain" title={t.help.fit}
+              >{t.cameras.fits(formatDays(st.retainDays))}</span
+            >
           {/if}
         </div>
 
@@ -763,8 +773,8 @@
              folder name. -->
         {#if cam.dir}
           <div class="row wrap chips">
-            <span class="chip storage" title="pasta das gravações desta câmera"
-              >storage: {cam.dir}</span
+            <span class="chip storage" title={t.cameras.storageHint}
+              >{t.cameras.storage(cam.dir)}</span
             >
           </div>
         {/if}
@@ -777,7 +787,7 @@
         {#if cam.detect && cameras.detector}
           {#if cam.areas?.length}
             <button type="button" class="ghost block" onclick={() => edit(cam, 'areas')}>
-              {@render blockTitle('area', 'Áreas')}
+              {@render blockTitle('area', t.cameras.tabs.areas)}
               <span class="card-areas">
                 {#each cam.areas as a, i (a.id ?? i)}
                   <AreaTile cam={cam.id} area={a} alert={alertInArea(cam, a)} />
@@ -788,7 +798,7 @@
           {#if cam.alert}
             {@const al = cam.alert}
             <button type="button" class="ghost block" onclick={() => edit(cam, 'alert')}>
-              {@render blockTitle('bell', 'Alerta')}
+              {@render blockTitle('bell', t.cameras.tabs.alert)}
               {#if al.enabled}
                 <span class="alert-rows">
                   <span class="alert-row">
@@ -815,7 +825,7 @@
                   </span>
                 </span>
               {:else}
-                <span class="muted">desligado</span>
+                <span class="muted">{t.cameras.alertOff}</span>
               {/if}
             </button>
           {/if}
@@ -838,14 +848,14 @@
        exist. -->
   <div class="card help">
     <div class="row title">
-      <h3>Disponíveis no go2rtc</h3>
+      <h3>{t.cameras.available}</h3>
       <button
         class="ghost refresh"
         class:spinning={cameras.loading}
         onclick={loadCameras}
         disabled={cameras.loading}
-        aria-label="atualizar"
-        title="perguntar de novo ao go2rtc quais streams ele serve"
+        aria-label={t.cameras.refresh}
+        title={t.cameras.refreshHint}
       >
         <Icon name="refresh" size={16} stroke={2.4} />
       </button>
@@ -855,33 +865,30 @@
       {@const file = cameras.go2rtcConfigFile}
       <div class="card warnbox notice">
         <p class="small">
-          O <code>go2rtc.yaml</code> mudou depois que o go2rtc subiu. Ele só lê o arquivo quando sobe,
-          então estas mudanças ainda não valem:
+          {t.cameras.fileChangedBefore}<code>go2rtc.yaml</code>{t.cameras.fileChangedAfter}
         </p>
         <ul class="small">
           {#each file.added ?? [] as id (id)}
             <li>
               <code>{id}</code>
-              <span class="muted">nova - aparece para cadastrar depois do reinício</span>
+              <span class="muted">{t.cameras.fileAdded}</span>
             </li>
           {/each}
           {#each file.changed ?? [] as id (id)}
-            <li><code>{id}</code> <span class="muted">configuração mudou</span></li>
+            <li><code>{id}</code> <span class="muted">{t.cameras.fileUpdated}</span></li>
           {/each}
           {#each file.notInFile ?? [] as id (id)}
             <li>
               <code>{id}</code>
               <span class="muted">
-                {registered.has(id)
-                  ? 'saiu do arquivo - para de gravar depois do reinício'
-                  : 'saiu do arquivo - some desta lista depois do reinício'}
+                {registered.has(id) ? t.cameras.fileLeftRegistered : t.cameras.fileLeftNew}
               </span>
             </li>
           {/each}
         </ul>
         <div class="row action">
           <button class="warn" onclick={() => (confirmingRestart = true)} disabled={restarting}>
-            {restarting ? 'reiniciando…' : 'reiniciar go2rtc'}
+            {restarting ? t.cameras.restarting : t.cameras.restartGo2rtc}
           </button>
         </div>
       </div>
@@ -890,22 +897,22 @@
     {#if newOnes.length}
       <div class="row wrap">
         {#each newOnes as s (s.name)}
-          <button title="Clique para adicionar" onclick={() => newItem(s.name)}>
+          <button title={t.cameras.clickToAdd} onclick={() => newItem(s.name)}>
             + {s.name}
-            {#if s.hasAudio}<span class="chip">áudio</span>{/if}
+            {#if s.hasAudio}<span class="chip">{t.cameras.audioStream}</span>{/if}
             {#if s.transcoding}<span class="chip warn">ffmpeg</span>{/if}
           </button>
         {/each}
       </div>
     {:else if cameras.error}
-      <p class="muted small streams-empty">Não dá para listar os streams sem resposta do dwnvr.</p>
+      <p class="muted small streams-empty">{t.cameras.noStreamsNoDwnvr}</p>
     {:else if cameras.go2rtcError}
       <p class="muted small streams-empty">
-        Não dá para listar os streams enquanto o go2rtc não responder.
+        {t.cameras.noStreamsNoGo2rtc}
       </p>
     {:else}
       <p class="muted small streams-empty">
-        Nenhum stream novo - o dwnvr já grava todos os que o go2rtc serve.
+        {t.cameras.noNewStreams}
       </p>
     {/if}
 
@@ -913,10 +920,7 @@
          button first, and whoever doesn't reads the explanation next to what it
          explains. -->
     <p class="muted small explain">
-      Câmera não se cadastra aqui do zero: o dwnvr grava o que o go2rtc entrega e não guarda
-      endereço nem senha de câmera. Declare o stream no <code>go2rtc.yaml</code> e reinicie o go2rtc,
-      que só lê o arquivo quando sobe. Aí ele aparece nesta lista - um clique escolhe cota, áudio e retenção,
-      e a gravação começa. Vale também para mudar uma câmera que já grava.
+      {t.cameras.explainBefore}<code>go2rtc.yaml</code>{t.cameras.explainAfter}
     </p>
 
     <!-- No warning doesn't mean the file is the same: changing the ffmpeg
@@ -924,9 +928,9 @@
          go2rtc.FindDrift). The restart stays within reach, discreet. -->
     {#if !cameras.go2rtcConfigFile && !cameras.go2rtcError}
       <p class="muted small restart">
-        Mudou o <code>go2rtc.yaml</code> e não apareceu aqui?
+        {t.cameras.notHereBefore}<code>go2rtc.yaml</code>{t.cameras.notHereAfter}
         <button class="link" onclick={() => (confirmingRestart = true)} disabled={restarting}>
-          {restarting ? 'reiniciando…' : 'reiniciar o go2rtc'}
+          {restarting ? t.cameras.restarting : t.cameras.restartTheGo2rtc}
         </button>
       </p>
     {/if}
@@ -937,10 +941,9 @@
        not. -->
   {#if cameras.orphans.length}
     <div class="card orphans">
-      <h3>Gravações de câmeras removidas</h3>
+      <h3>{t.cameras.orphans}</h3>
       <p class="muted small">
-        Não contam na cota de ninguém, não abrem na tela de Gravações e a retenção não as alcança,
-        nem com o disco cheio - só saem do disco por aqui.
+        {t.cameras.orphansExplain}
       </p>
 
       {#each cameras.orphans as o (o.id)}
@@ -953,18 +956,17 @@
             {#if o.days}
               <span class="chip">{bytes(o.bytes)}</span>
               <span class="chip">
-                {ddmm(o.firstMs)} a {ddmm(o.lastMs)} · {o.days}
-                {o.days > 1 ? 'dias' : 'dia'}
+                {t.cameras.orphanSpan(ddmm(o.firstMs), ddmm(o.lastMs), t.format.days(o.days))}
               </span>
             {:else}
               <!-- Directory without an index: leftover from an eviction or a
                    manual copy. We can't tell the size, but hiding it would be
                    worse. -->
-              <span class="chip warn">sem índice</span>
+              <span class="chip warn">{t.cameras.noIndex}</span>
             {/if}
           </div>
           <button class="ghost small danger" onclick={() => (deleting = orphanTarget(o))}>
-            apagar
+            {t.cameras.delete}
           </button>
         </div>
       {/each}
@@ -980,7 +982,7 @@
   <span class="block-title">
     <Icon name={icon} size={14} />
     {name}
-    <span class="ir">editar <Icon name="chevronDir" size={14} /></span>
+    <span class="ir">{t.cameras.edit} <Icon name="chevronDir" size={14} /></span>
   </span>
 {/snippet}
 
@@ -992,20 +994,19 @@
   <div class="no-detection">
     {#if !cameras.detector}
       <p class="small">
-        O detector de objetos não está configurado no <code>dwnvr.yaml</code>. Sem ele não há
-        detecção de objetos, e {unused}.
+        {t.cameras.noDetectorBefore}<code>dwnvr.yaml</code>{t.cameras.noDetectorAfter(unused)}
       </p>
-      <a class="small" href="{REPO_URL}#ligar-o-detector-de-objetos" target="_blank" rel="noopener"
-        >como ligar o detector de objetos</a
+      <a class="small" href="{REPO_URL}{t.cameras.detectorDocs}" target="_blank" rel="noopener"
+        >{t.cameras.howToEnableDetector}</a
       >
     {:else}
       <p class="small">
-        Esta câmera está sem detecção. Ligue <b>Marcar movimento na timeline</b> na aba Detecção
-        para
-        {toUse}.
+        {t.cameras.noDetectionBefore}<b>{t.cameras.markMotion}</b>{t.cameras.noDetectionAfter(
+          toUse,
+        )}
       </p>
       <button type="button" class="ghost small" onclick={() => (tab = 'detection')}>
-        ir para a aba Detecção
+        {t.cameras.goToDetection}
       </button>
     {/if}
     {#if stored}<p class="muted small">{stored}</p>{/if}
@@ -1031,7 +1032,9 @@
       }}
       oninvalidcapture={invalidField}
     >
-      <h3>{editing._new ? 'Cadastrar' : 'Editar'} {editing.id}</h3>
+      <h3>
+        {editing._new ? t.cameras.registerTitle(editing.id) : t.cameras.editTitle(editing.id)}
+      </h3>
 
       <Tabs tabs={TABS} bind:active={tab} prefix="cam" />
 
@@ -1050,47 +1053,45 @@
           inert={tab !== 'recording'}
         >
           <label>
-            Nome
+            {t.cameras.name}
             <input bind:value={editing.name} required />
           </label>
 
           <label class="check">
             <input type="checkbox" bind:checked={editing.enabled} />
-            Gravar esta câmera
+            {t.cameras.recordThis}
           </label>
 
           <label>
-            Áudio
+            {t.cameras.audio}
             <select bind:value={editing.audio}>
-              <option value="none">nenhum - custo zero</option>
+              <option value="none">{t.cameras.audioNone}</option>
               <option value="flac" disabled={audioBlocked}>
-                FLAC - ~0,6% de CPU, +260 kbps de disco
+                {t.cameras.audioFlac}
               </option>
               <option value="aac" disabled={audioBlocked}>
-                AAC - ~10% de CPU, +64 kbps (exige fonte ffmpeg no go2rtc)
+                {t.cameras.audioAac}
               </option>
             </select>
             {#if editing._probing}
-              <small class="muted">Verificando se esta câmera entrega áudio...</small>
+              <small class="muted">{t.cameras.probing}</small>
             {:else if editing._probeError}
               <small class="muted">
-                Não deu para verificar o áudio desta câmera ({editing._probeError}). As opções estão
-                liberadas; o Diagnóstico avisa se o áudio não chegar.
+                {t.cameras.probeFailed(editing._probeError)}
               </small>
             {:else if !editing._hasAudio}
               <small class="muted">
-                Esta câmera não entrega trilha de áudio. Remova o <code>#media=video</code>
-                da fonte no go2rtc.yaml para habilitá-la.
+                {t.cameras.noAudioBefore}<code>#media=video</code>{t.cameras.noAudioAfter}
               </small>
             {:else if editing._audioCodecs.length}
               <small class="muted">
-                Esta câmera entrega {editing._audioCodecs.join(', ')}.
+                {t.cameras.audioCodecs(editing._audioCodecs.join(', '))}
               </small>
             {/if}
           </label>
 
           <label>
-            Cota em disco (MB)
+            {t.cameras.quota}
             <!-- step=1 because on a native input the step is also the
                  validation ruler: with step=100 the browser rejected 20480 (20
                  GiB), which is exactly the kind of number you type for a quota.
@@ -1108,15 +1109,15 @@
             <small class="muted">
               = {mbToBytes(editing.quotaMB)} ·
               {#if estimateDays(editing, editing.quotaMB)}
-                ≈ {formatDays(estimateDays(editing, editing.quotaMB))} no consumo médio medido
+                {t.cameras.quotaEstimate(formatDays(estimateDays(editing, editing.quotaMB)))}
               {:else}
-                a estimativa aparece após a primeira medição de taxa
+                {t.cameras.quotaNoEstimate}
               {/if}
             </small>
           </label>
 
           <label>
-            Duração do segmento (s)
+            {t.cameras.segment}
             <input
               type="number"
               bind:value={editing.segmentSeconds}
@@ -1124,7 +1125,7 @@
               max={bounds?.segmentSeconds?.max}
               step="10"
             />
-            <small class="muted">o corte real espera o próximo keyframe</small>
+            <small class="muted">{t.cameras.segmentHint}</small>
           </label>
         </div>
 
@@ -1138,12 +1139,12 @@
         >
           <label class="check">
             <input type="checkbox" bind:checked={editing.detect} />
-            Marcar movimento na timeline
+            {t.cameras.markMotion}
           </label>
 
           {#if editing.detect}
             <label>
-              Sensibilidade
+              {t.cameras.sensitivity}
               <select bind:value={editing.detectSensitivity}>
                 {#each LEVELS as n, i (i)}
                   <option value={i + 1}>{i + 1} - {n.label}</option>
@@ -1153,20 +1154,20 @@
                    with ten cameras at level 4 that's 500 inferences per hour,
                    not 50. -->
               <small class="muted">
-                ≈ {level(editing.detectSensitivity)?.perHour} marcas por hora nesta câmera
+                {t.cameras.perHour(level(editing.detectSensitivity)?.perHour ?? '')}
               </small>
             </label>
 
             <label>
-              Mecanismo
+              {t.cameras.method}
               <select bind:value={editing.detectMethod}>
-                <option value="kleinberg-p">estatístico (recomendado)</option>
-                <option value="periodic">periódico</option>
+                <option value="kleinberg-p">{t.cameras.methodStatistical}</option>
+                <option value="periodic">{t.cameras.methodPeriodic}</option>
               </select>
               <small class="muted">
                 {editing.detectMethod === 'periodic'
-                  ? 'dispara em intervalo fixo, ignorando a imagem - custo previsível, mas pega menos'
-                  : 'dispara quando a imagem destoa do normal da própria câmera'}
+                  ? t.cameras.periodicHint
+                  : t.cameras.statisticalHint}
               </small>
             </label>
           {/if}
@@ -1183,19 +1184,14 @@
           {#if !withDetection}
             {@const n = editing.areas?.length ?? 0}
             {@render noDetection(
-              'usar as áreas',
-              'as áreas não têm o que filtrar',
-              n === 0
-                ? ''
-                : n === 1
-                  ? 'A área desta câmera fica guardada.'
-                  : `As ${n} áreas desta câmera ficam guardadas.`,
+              t.cameras.useAreas,
+              t.cameras.areasNothing,
+              n === 0 ? '' : t.cameras.areasKept(n),
             )}
           {:else}
             {@const areas = editing.areas ?? []}
             <p class="muted small explain-areas">
-              Pedaços da imagem com nome, como "Portão". Em Detecções, qualquer pessoa filtra por
-              eles. Se a câmera for movida, redesenhe.
+              {t.cameras.explainAreas}
             </p>
             {#if frame?.error}
               <p class="small areas-notice">{frame.error}</p>
@@ -1209,10 +1205,10 @@
                       type="button"
                       class="ghost small"
                       onclick={() => openArea(i)}
-                      disabled={!frame || frame.fetching}>editar</button
+                      disabled={!frame || frame.fetching}>{t.cameras.edit}</button
                     >
                     <button type="button" class="ghost small danger" onclick={() => deleteArea(i)}>
-                      apagar
+                      {t.cameras.delete}
                     </button>
                   </div>
                 {/each}
@@ -1225,10 +1221,10 @@
                 onclick={() => openArea(null)}
                 disabled={!frame?.url || areas.length >= MAX_AREAS}
               >
-                <Icon name="plus" size={16} stroke={2.4} />nova área
+                <Icon name="plus" size={16} stroke={2.4} />{t.cameras.newArea}
               </button>
               {#if areas.length >= MAX_AREAS}
-                <small class="muted">Até {MAX_AREAS} áreas por câmera.</small>
+                <small class="muted">{t.cameras.maxAreas(MAX_AREAS)}</small>
               {/if}
             {/if}
           {/if}
@@ -1244,11 +1240,9 @@
         >
           {#if !withDetection}
             {@render noDetection(
-              'usar o alerta',
-              'o alerta não tem o que avisar',
-              editing.alert?.enabled
-                ? 'O alerta desta câmera fica guardado, e volta a valer com a detecção.'
-                : '',
+              t.cameras.useAlert,
+              t.cameras.alertNothing,
+              editing.alert?.enabled ? t.cameras.alertKept : '',
             )}
           {:else if AlertTab}
             <AlertTab
@@ -1272,7 +1266,7 @@
         {#if editing._new}
           {#if tabIndex > 0}
             <button type="button" class="ghost step" onclick={() => void goTo(-1)}>
-              <Icon name="chevronLeft" size={16} stroke={2.4} />voltar
+              <Icon name="chevronLeft" size={16} stroke={2.4} />{t.cameras.back}
             </button>
           {/if}
         {:else}
@@ -1283,20 +1277,20 @@
             onclick={() => {
               if (editing) openRemoval(editing);
               editing = null;
-            }}>remover</button
+            }}>{t.cameras.remove}</button
           >
         {/if}
         <span class="spacer"></span>
         <button type="button" class="ghost" disabled={saving} onclick={() => (editing = null)}
-          >cancelar</button
+          >{t.common.cancel}</button
         >
         {#if guided}
           <button class="primary step" type="submit">
-            próximo<Icon name="chevronDir" size={16} stroke={2.4} />
+            {t.cameras.next}<Icon name="chevronDir" size={16} stroke={2.4} />
           </button>
         {:else}
           <button class="primary" type="submit" disabled={saving}>
-            {saving ? 'salvando…' : 'salvar'}
+            {saving ? t.cameras.saving : t.cameras.save}
           </button>
         {/if}
       </div>
@@ -1309,8 +1303,8 @@
     {@const current = i === null ? null : areas[i]}
     <AreaEditor
       camera={editing.name}
-      title={current ? 'Editar área' : 'Nova área'}
-      applyLabel={current ? 'salvar' : 'criar área'}
+      title={current ? t.cameras.editArea : t.cameras.newAreaTitle}
+      applyLabel={current ? t.cameras.save : t.cameras.createArea}
       background={frame?.url ? { kind: 'image', url: frame.url } : null}
       error={frame?.error ?? ''}
       initial={current ? { points: current.points, rule: current.rule ?? DEFAULT_RULE } : null}
@@ -1338,8 +1332,8 @@
     {@const inAlert = usedInAlert(area?.id)}
     {@const lastOne = inAlert && (editing.alert?.areas ?? []).length <= 1}
     <ConfirmDialog
-      title="Apagar a área {area?.name ?? ''}?"
-      confirmLabel={lastOne ? 'apagar e desligar o alerta' : 'apagar área'}
+      title={t.cameras.deleteAreaTitle(area?.name ?? '')}
+      confirmLabel={lastOne ? t.cameras.deleteAndDisable : t.areaEditor.delete}
       danger
       onconfirm={() => {
         removeArea(i);
@@ -1348,13 +1342,12 @@
       oncancel={() => (deletingArea = null)}
     >
       {#if lastOne}
-        Ela é a única área do alerta desta câmera. Apagá-la <strong>desliga o alerta</strong>, que
-        não passa a valer na imagem inteira. As famílias ficam guardadas, para religar.
+        {t.cameras.lastAreaBefore}<strong>{t.cameras.lastAreaStrong}</strong>{t.cameras
+          .lastAreaAfter}
       {:else if inAlert}
-        O alerta desta câmera usa esta área, e ela sai dele também. As outras áreas do alerta
-        continuam.
+        {t.cameras.areaInAlert}
       {:else}
-        Ela sai da câmera quando você salvar. Até lá, cancelar o formulário a traz de volta.
+        {t.cameras.areaLeaves}
       {/if}
     </ConfirmDialog>
   {/if}
@@ -1363,25 +1356,24 @@
 {#if removing}
   {@const size = sizeOf(removing)}
   <ConfirmDialog
-    title="Remover {removing.name}?"
-    confirmLabel={deleteRecordings ? `remover e apagar ${bytes(size)}` : 'remover'}
+    title={t.cameras.removeTitle(removing.name)}
+    confirmLabel={deleteRecordings ? t.cameras.removeAndDelete(bytes(size)) : t.cameras.remove}
     danger
     onconfirm={confirmRemoval}
     oncancel={() => (removing = null)}
   >
-    A câmera sai do dwnvr e para de gravar agora.
+    {t.cameras.removeLeaves}
 
     <!-- Unchecked by default: deleting hours of video can't be a side effect of
          clicking "remover". The button label follows the checkbox so the
          consequence is written on what you click. -->
     <label class="check delete">
       <input type="checkbox" bind:checked={deleteRecordings} />
-      apagar também as gravações ({bytes(size)})
+      {t.cameras.alsoDelete(bytes(size))}
     </label>
 
     {#if !deleteRecordings}
-      Sem marcar, os arquivos ficam em disco e passam a aparecer aqui em
-      <strong>Gravações de câmeras removidas</strong>, de onde dá para apagá-los depois.
+      {t.cameras.keepFilesBefore}<strong>{t.cameras.orphans}</strong>{t.cameras.keepFilesAfter}
     {/if}
   </ConfirmDialog>
 {/if}
@@ -1389,18 +1381,16 @@
 {#if confirmingRestart}
   {@const activeCount = cameras.list.filter((c) => c.enabled).length}
   <ConfirmDialog
-    title="Reiniciar o go2rtc?"
-    confirmLabel="reiniciar"
+    title={t.cameras.restartTitle}
+    confirmLabel={t.cameras.restart}
     onconfirm={restartGo2rtc}
     oncancel={() => (confirmingRestart = false)}
   >
-    Ele volta a ler o <code>go2rtc.yaml</code>.
-    {activeCount === 1
-      ? 'Enquanto isso, a câmera para de gravar por alguns segundos e volta sozinha.'
-      : `Enquanto isso, as ${activeCount} câmeras param de gravar por alguns segundos e voltam sozinhas.`}
+    {t.cameras.rereadsBefore}<code>go2rtc.yaml</code>{t.cameras.rereadsAfter}
+    {t.cameras.restartPause(activeCount)}
     {#each willStop as id (id)}
       <p class="will-stop">
-        <code>{id}</code> saiu do arquivo: depois do reinício ela para de gravar.
+        <code>{id}</code>{t.cameras.willStop}
       </p>
     {/each}
   </ConfirmDialog>
@@ -1408,17 +1398,16 @@
 
 {#if deleting}
   <ConfirmDialog
-    title="Apagar as gravações de {deleting.name}?"
-    confirmLabel={deleting.bytes ? `apagar ${bytes(deleting.bytes)}` : 'apagar'}
+    title={t.cameras.deleteRecordingsTitle(deleting.name)}
+    confirmLabel={deleting.bytes ? t.cameras.deleteSize(bytes(deleting.bytes)) : t.cameras.delete}
     danger
     onconfirm={confirmDeletion}
     oncancel={() => (deleting = null)}
   >
     {#if deleting.orphan}
-      Tudo o que sobrou de <code>{deleting.id}</code> sai do disco, e não há como desfazer.
+      {t.cameras.orphanGoneBefore}<code>{deleting.id}</code>{t.cameras.orphanGoneAfter}
     {:else}
-      Tudo o que essa câmera gravou sai do disco, e não há como desfazer. A câmera continua
-      cadastrada e volta a gravar em seguida - a gravação fica interrompida por alguns segundos.
+      {t.cameras.recordingsGone}
     {/if}
   </ConfirmDialog>
 {/if}
