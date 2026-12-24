@@ -11,6 +11,7 @@
   // server's "Coletado em", for example.
   import type { Snippet } from 'svelte';
   import { copy } from '../lib/browser.ts';
+  import { t } from '../lib/i18n/language.ts';
   import Icon from './Icon.svelte';
   import type { CardGroup } from '../lib/browser.ts';
 
@@ -29,7 +30,7 @@
 
   async function onCopy() {
     const ok = await copy(text());
-    copied = ok ? 'copiado' : 'não deu para copiar';
+    copied = ok ? t.diagnosticsCard.copied : t.diagnosticsCard.copyFailed;
     setTimeout(() => (copied = ''), 2500);
   }
 </script>
@@ -46,7 +47,7 @@
     </button>
     {#if isOpen && groups.length}
       {#if copied}<span class="muted small">{copied}</span>{/if}
-      <button class="copy" onclick={onCopy}>copiar</button>
+      <button class="copy" onclick={onCopy}>{t.diagnosticsCard.copy}</button>
     {/if}
   </div>
   <!-- Outside the button: inside it, the second line would change the header

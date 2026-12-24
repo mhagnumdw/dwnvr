@@ -29,12 +29,12 @@ declare global {
 }
 
 // In the order the My account screen lists them.
-export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
-  { value: 'system', label: 'Sistema' },
-  { value: 'light', label: 'Claro' },
-  { value: 'light-dim', label: 'Pouco claro' },
-  { value: 'dark', label: 'Escuro' },
-  { value: 'dark-dim', label: 'Pouco escuro' },
+export const THEME_CHOICES: readonly ThemeChoice[] = [
+  'system',
+  'light',
+  'light-dim',
+  'dark',
+  'dark-dim',
 ];
 
 const boot = window.dwnvrTheme;
@@ -46,7 +46,7 @@ function saved(): ThemeChoice {
   } catch {
     // Blocked site data: the theme is the system's.
   }
-  return THEME_CHOICES.find((c) => c.value === v)?.value ?? 'system';
+  return THEME_CHOICES.find((c) => c === v) ?? 'system';
 }
 
 export const theme = $state({

@@ -11,6 +11,7 @@
   import { currentParams } from '../lib/route.svelte.ts';
   import { hhmm } from '../lib/format.ts';
   import PasswordField from '../components/PasswordField.svelte';
+  import { t } from '../lib/i18n/language.ts';
 
   interface Props {
     onSuccess: (person: Person) => void;
@@ -44,7 +45,7 @@
   async function define(e: SubmitEvent) {
     e.preventDefault();
     if (password !== repeated) {
-      error = 'a senha e a repetida não são iguais';
+      error = t.invite.passwordsDiffer;
       return;
     }
     sending = true;
@@ -69,18 +70,18 @@
     </h1>
 
     {#if link}
-      <p>Olá, <strong>{link.name}</strong>. Defina a sua senha para entrar.</p>
+      <p>{t.invite.helloBefore}<strong>{link.name}</strong>{t.invite.helloAfter}</p>
       <!-- The user goes in a field, and not only in the text, so the browser's
            password manager saves it together with the password. -->
       <label>
-        Seu usuário, para entrar das próximas vezes
+        {t.invite.username}
         <input value={link.username} autocomplete="username" readonly />
       </label>
       <label>
-        Senha nova, com {link.minPasswordLength} caracteres ou mais
+        {t.invite.newPassword(link.minPasswordLength)}
         <PasswordField
           bind:value={password}
-          placeholder="senha nova"
+          placeholder={t.invite.passwordPlaceholder}
           autocomplete="new-password"
           minlength={link.minPasswordLength}
           maxlength={link.maxPasswordLength}
@@ -88,26 +89,26 @@
       </label>
       <PasswordField
         bind:value={repeated}
-        placeholder="repita a senha nova"
+        placeholder={t.invite.passwordRepeat}
         autocomplete="new-password"
         maxlength={link.maxPasswordLength}
-        aria-label="repita a senha nova"
+        aria-label={t.invite.passwordRepeat}
       />
       <button class="primary" type="submit" disabled={sending}>
-        {sending ? 'salvando…' : 'Definir a senha e entrar'}
+        {sending ? t.invite.saving : t.invite.passwordSet}
       </button>
-      <p class="muted small">Este link vale uma vez só, até as {hhmm(link.inviteExpiresAtMs)}.</p>
+      <p class="muted small">{t.invite.validUntil(hhmm(link.inviteExpiresAtMs))}</p>
       <p class="error small">{error}</p>
     {:else if link === false}
-      <p>Este link venceu ou já foi usado.</p>
+      <p>{t.invite.invalid}</p>
       <p class="muted small">
-        Peça outro link a quem administra este dwnvr. Se você já definiu a senha, é só entrar.
+        {t.invite.invalidHint}
       </p>
-      <a class="enter" href="#live">Ir para a tela de entrar</a>
+      <a class="enter" href="#live">{t.invite.goToSignIn}</a>
     {:else if checkError}
-      <p class="error small">Não deu para conferir o link: {checkError}</p>
+      <p class="error small">{t.invite.checkFailed(checkError)}</p>
     {:else}
-      <p class="muted small">conferindo o link…</p>
+      <p class="muted small">{t.invite.checking}</p>
     {/if}
   </form>
 </div>

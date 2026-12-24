@@ -20,6 +20,7 @@
   import { when } from '../lib/notices.ts';
   import { ddmm, hhmmss } from '../lib/format.ts';
   import { health, HEALTH_POLL_MS } from '../lib/state.svelte.ts';
+  import { t } from '../lib/i18n/language.ts';
 
   const withDate = (ms: number) => `${ddmm(ms)} ${hhmmss(ms)}`;
 </script>
@@ -28,15 +29,18 @@
      start of an {#if} block, and without it the output is "5s· última leitura". -->
 {#if health.failingSince}
   <p class="small failing">
-    Sem resposta do servidor desde {withDate(health.failingSince)}{#if health.updatedAt}{' · '}os
-      dados na tela são de {withDate(health.updatedAt)}{/if}{' · '}tentando de novo a cada {HEALTH_POLL_MS /
-      1000}s
+    {t.healthFooter.noAnswer(
+      withDate(health.failingSince),
+    )}{#if health.updatedAt}{' · '}{t.healthFooter.dataFrom(
+        withDate(health.updatedAt),
+      )}{/if}{' · '}{t.healthFooter.retrying(HEALTH_POLL_MS / 1000)}
   </p>
 {:else}
   <p class="muted small">
-    Atualizado a cada {HEALTH_POLL_MS / 1000}s{#if health.updatedAt}{' · '}última leitura às {when(
-        health.updatedAt,
-        Date.now(),
+    {t.healthFooter.updated(
+      HEALTH_POLL_MS / 1000,
+    )}{#if health.updatedAt}{' · '}{t.healthFooter.lastRead(
+        when(health.updatedAt, Date.now()),
       )}{/if}
   </p>
 {/if}

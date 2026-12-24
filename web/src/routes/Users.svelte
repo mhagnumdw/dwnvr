@@ -17,8 +17,9 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Avatar from '../components/Avatar.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n/language.ts';
 
-  type Action = 'link' | 'foto' | 'remover' | 'email';
+  type Action = 'link' | 'photo' | 'remove' | 'email';
 
   // Null until the API answers.
   let data = $state<Users | null>(null);
@@ -101,7 +102,7 @@
     delivery = null;
     try {
       const r = await api.sendLink(generated.username, generated.url);
-      delivery = { ok: true, text: `enviado para ${r.sentTo}` };
+      delivery = { ok: true, text: t.users.sentTo(r.sentTo) };
     } catch (e) {
       delivery = { ok: false, text: messageOf(e) };
     } finally {
@@ -116,7 +117,7 @@
 
   async function onCopy() {
     if (!generated) return;
-    copied = (await copy(generated.url)) ? 'copiado' : 'não deu para copiar';
+    copied = (await copy(generated.url)) ? t.users.copied : t.users.copyFailed;
   }
 
   async function share() {
@@ -124,7 +125,7 @@
     try {
       await navigator.share({
         title: 'dwnvr',
-        text: `Link para ${generated.name} definir a senha no dwnvr`,
+        text: t.users.shareText(generated.name),
         url: generated.url,
       });
     } catch {
@@ -291,8 +292,8 @@
     confirming = null;
     try {
       if (action === 'link') showLink(await api.newLink(u.username));
-      else if (action === 'foto') await api.removeAvatarOf(u.username);
-      else if (action === 'remover') {
+      else if (action === 'photo') await api.removeAvatarOf(u.username);
+      else if (action === 'remove') {
         await api.removeUser(u.username);
         if (generated?.username === u.username) generated = null;
       }
@@ -374,45 +375,45 @@
 
 <div class="page">
   {#if error}
-    <p class="card small error">Não deu para ler os usuários: {error}</p>
+    <p class="card small error">{t.users.loadFailed(error)}</p>
   {:else if data && !data.authRequired}
     <p class="card small">
-      A autenticação está desligada, e sem ela não há usuários: quem alcança o dwnvr entra direto.
-      Para ligar, defina <code>server.username</code> e <code>server.password</code> no
-      <code>dwnvr.yaml</code> e reinicie o dwnvr. Essa é a sua conta, a de administrador; as outras pessoas
-      você cria aqui.
+      {t.users.noAuthBefore}<code>server.username</code>{t.users.noAuthAnd}<code
+        >server.password</code
+      >{t.users.noAuthIn}<code>dwnvr.yaml</code>{t.users.noAuthAfter}
     </p>
   {:else if data}
     <div class="row">
-      <strong>Usuários</strong>
+      <strong>{t.screens.users}</strong>
       <span class="spacer"></span>
-      <button class="primary" onclick={openNew}>+ Novo usuário</button>
+      <button class="primary" onclick={openNew}>{t.users.add}</button>
     </div>
 
     {#if generated}
       <div class="card new-link">
         <div class="row wrap">
-          <strong>Link de {generated.name}</strong>
+          <strong>{t.users.linkOf(generated.name)}</strong>
           <span class="spacer"></span>
           {#if generated.expiresInMs > now}
             <span class="chip mono"
-              ><span class="dot warn"></span>vence em {missing(generated.expiresInMs)}</span
+              ><span class="dot warn"></span>{t.users.expiresIn(
+                missing(generated.expiresInMs),
+              )}</span
             >
           {:else}
-            <span class="chip"><span class="dot bad"></span>vencido</span>
+            <span class="chip"><span class="dot bad"></span>{t.users.expired}</span>
           {/if}
         </div>
         <p class="small muted">
-          Mande para {generated.name} abrir agora: vale uma vez só, e não aparece de novo depois que você
-          sair desta tela.
+          {t.users.linkHint(generated.name)}
         </p>
         <div class="url small">{generated.url}</div>
         <div class="row wrap">
-          <button onclick={onCopy}>Copiar</button>
-          {#if canShare}<button onclick={share}>Compartilhar</button>{/if}
+          <button onclick={onCopy}>{t.users.copy}</button>
+          {#if canShare}<button onclick={share}>{t.users.share}</button>{/if}
           {#if data.emailEnabled && generated.email && generated.expiresInMs > now}
             <button onclick={sendByEmail} disabled={sending}
-              >{sending ? 'enviando…' : 'Enviar por e-mail'}</button
+              >{sending ? t.users.sending : t.users.sendByEmail}</button
             >
           {/if}
           <span class="small muted">{copied}</span>
@@ -431,21 +432,20 @@
           <div class="who">
             <div class="name">
               <strong>{data.owner.name}</strong>
-              {#if you === data.owner.username}<span class="muted small">você</span>{/if}
+              {#if you === data.owner.username}<span class="muted small">{t.users.you}</span>{/if}
             </div>
-            <div class="muted small">@{data.owner.username} · administrador</div>
+            <div class="muted small">@{data.owner.username} · {t.roles.admin}</div>
             {#if you !== data.owner.username && data.owner.lastAccessMs}
               <div class="muted small">
-                último acesso <span class="when"
-                  >{todayYesterday(data.owner.lastAccessMs, now)}</span
-                >
+                {t.users.lastAccess}
+                <span class="when">{todayYesterday(data.owner.lastAccessMs, now)}</span>
               </div>
             {/if}
           </div>
           {#if you === data.owner.username}
-            <a class="small" href="#account">Minha conta</a>
+            <a class="small" href="#account">{t.screens.account}</a>
           {:else}
-            <span class="muted small">do dwnvr.yaml</span>
+            <span class="muted small">{t.users.fromYaml}</span>
           {/if}
         </div>
       {/if}
@@ -458,7 +458,7 @@
             <div class="who">
               <div class="name"><strong>{u.name}</strong></div>
               <div class="muted small login">
-                @{u.username}{u.role === 'admin' ? ' · administrador' : ''}
+                @{u.username}{u.role === 'admin' ? ` · ${t.roles.admin}` : ''}
               </div>
               {#if u.email}<div class="muted small login">{u.email}</div>{/if}
               <!-- Whoever is active has the last access on the chip, which is
@@ -467,11 +467,12 @@
                    link on the chip, and here the earlier access, if any. -->
               {#if u.status === 'active' && u.activeSinceMs}
                 <div class="muted small">
-                  ativo desde <span class="when">{dateTime(u.activeSinceMs)}</span>
+                  {t.users.activeSince} <span class="when">{dateTime(u.activeSinceMs)}</span>
                 </div>
               {:else if u.status !== 'active' && u.lastAccessMs}
                 <div class="muted small">
-                  último acesso <span class="when">{todayYesterday(u.lastAccessMs, now)}</span>
+                  {t.users.lastAccess}
+                  <span class="when">{todayYesterday(u.lastAccessMs, now)}</span>
                 </div>
               {/if}
             </div>
@@ -483,25 +484,27 @@
                 <span class="dot ok"></span>
                 {#if u.lastAccessMs}
                   <span
-                    >último acesso <span class="when">{todayYesterday(u.lastAccessMs, now)}</span
-                    ></span
+                    >{t.users.lastAccess}
+                    <span class="when">{todayYesterday(u.lastAccessMs, now)}</span></span
                   >
                 {:else}
-                  <span>nenhum acesso registrado</span>
+                  <span>{t.users.noAccess}</span>
                 {/if}
               </span>
             {:else if u.status === 'invitePending' && u.inviteExpiresAtMs !== undefined && u.inviteExpiresAtMs > now}
               <span class="chip mono"
-                ><span class="dot warn"></span>link vence em {missing(u.inviteExpiresAtMs)}</span
+                ><span class="dot warn"></span>{t.users.linkExpiresIn(
+                  missing(u.inviteExpiresAtMs),
+                )}</span
               >
             {:else}
-              <span class="chip"><span class="dot bad"></span>link vencido</span>
+              <span class="chip"><span class="dot bad"></span>{t.users.linkExpired}</span>
             {/if}
           </div>
           <button
             class="ghost more"
             onclick={() => (menu = menu === u.username ? null : u.username)}
-            aria-label="opções de {u.name}"
+            aria-label={t.users.options(u.name)}
             aria-haspopup="menu"
             aria-expanded={menu === u.username}
           >
@@ -519,14 +522,14 @@
                   request('link', u);
                 }}
               >
-                {u.status === 'active' ? 'Redefinir senha' : 'Gerar link novo'}
+                {u.status === 'active' ? t.users.passwordReset : t.users.newLink}
               </button>
               <button
                 class="ghost"
                 role="menuitem"
                 onclick={() => {
                   request('email', u);
-                }}>{u.email ? 'Alterar o e-mail' : 'Cadastrar o e-mail'}</button
+                }}>{u.email ? t.users.changeEmail : t.users.addEmail}</button
               >
               <!-- The admin does not change anyone's photo; they only remove
                    one that does not fit. -->
@@ -535,23 +538,23 @@
                   class="ghost"
                   role="menuitem"
                   onclick={() => {
-                    request('foto', u);
-                  }}>Remover a foto</button
+                    request('photo', u);
+                  }}>{t.users.removePhoto}</button
                 >
               {/if}
               <button
                 class="ghost danger"
                 role="menuitem"
                 onclick={() => {
-                  request('remover', u);
-                }}>Remover</button
+                  request('remove', u);
+                }}>{t.users.remove}</button
               >
             </div>
           {/if}
         </div>
       {:else}
         <p class="muted small empty">
-          Ninguém além de você ainda. Crie uma pessoa para mandar o link.
+          {t.users.empty}
         </p>
       {/each}
     </div>
@@ -563,7 +566,7 @@
 {#snippet noDelivery()}
   <p class="small muted no-delivery">
     <Icon name="info" size={14} />
-    O envio de e-mail não está configurado neste dwnvr: o link não vai por e-mail, só copiado.
+    {t.users.noDelivery}
   </p>
 {/snippet}
 
@@ -592,11 +595,11 @@
   {@const sEmail = signal(newValidation, 'email', newItem.email)}
   <Modal onclose={closeNew}>
     <form class="fields" onsubmit={create} novalidate>
-      <h3>Novo usuário</h3>
+      <h3>{t.users.newTitle}</h3>
       <div class="groups">
         <div class="group">
           <label>
-            Nome, como aparece na tela
+            {t.users.name}
             <span class="field">
               <input
                 bind:this={newFields.name}
@@ -605,7 +608,7 @@
                 onblur={onNameLeave}
                 required
                 maxlength={data.maxNameLength}
-                placeholder="João Silva"
+                placeholder={t.users.namePlaceholder}
                 aria-invalid={sName === 'error'}
                 aria-describedby={sName === 'error' ? 'name-error' : undefined}
               />
@@ -616,7 +619,7 @@
         </div>
         <div class="group">
           <label>
-            Usuário, para entrar: letras minúsculas, números, ponto, _ e -
+            {t.users.username}
             <span class="field">
               <input
                 bind:this={newFields.username}
@@ -627,7 +630,7 @@
                 }}
                 required
                 maxlength={data.maxUsernameLength}
-                placeholder="joao.silva"
+                placeholder={t.users.usernamePlaceholder}
                 autocapitalize="none"
                 autocorrect="off"
                 spellcheck="false"
@@ -644,9 +647,7 @@
         </div>
         <div class="group">
           <label>
-            {data.emailEnabled
-              ? 'E-mail, para entrar e receber o link (opcional)'
-              : 'E-mail, para entrar (opcional)'}
+            {data.emailEnabled ? t.users.emailAndLink : t.users.email}
             <span class="field">
               <input
                 bind:this={newFields.email}
@@ -659,7 +660,7 @@
                   if (newItem) newValidation.leave('email', newItem.email);
                 }}
                 maxlength={data.maxEmailLength}
-                placeholder="joao@exemplo.com"
+                placeholder={t.users.emailPlaceholder}
                 autocapitalize="none"
                 autocorrect="off"
                 spellcheck="false"
@@ -677,16 +678,14 @@
       </div>
       {#if !data.emailEnabled}{@render noDelivery()}{/if}
       <p class="small muted">
-        O dwnvr gera um link que vale {minutes} minutos, para a pessoa definir a própria senha. Ela vê
-        o ao vivo, as gravações e as detecções; o cadastro de câmeras, os usuários e o diagnóstico do
-        servidor ficam só com você.
+        {t.users.explain(minutes)}
       </p>
       {#if newError}<p class="small error">{newError}</p>{/if}
       <div class="row">
         <span class="spacer"></span>
-        <button type="button" class="ghost" onclick={closeNew}>cancelar</button>
+        <button type="button" class="ghost" onclick={closeNew}>{t.common.cancel}</button>
         <button class="primary" type="submit" disabled={saving}>
-          {saving ? 'criando…' : 'criar e gerar o link'}
+          {saving ? t.users.creating : t.users.create}
         </button>
       </div>
     </form>
@@ -698,12 +697,10 @@
   {@const sEmail = signal(emailValidation, 'email', editingEmail.email)}
   <Modal onclose={closeEmail}>
     <form class="fields" onsubmit={saveEmail} novalidate>
-      <h3>E-mail de {target.name}</h3>
+      <h3>{t.users.emailOf(target.name)}</h3>
       <div class="group">
         <label>
-          {data.emailEnabled
-            ? 'Para entrar e receber o link de definir a senha'
-            : 'Para entrar, no lugar do usuário'}
+          {data.emailEnabled ? t.users.emailUseAndLink : t.users.emailUse}
           <span class="field">
             <input
               bind:this={emailFields.email}
@@ -716,7 +713,7 @@
                 if (editingEmail) emailValidation.leave('email', editingEmail.email);
               }}
               maxlength={data.maxEmailLength}
-              placeholder="joao@exemplo.com"
+              placeholder={t.users.emailPlaceholder}
               autocapitalize="none"
               autocorrect="off"
               spellcheck="false"
@@ -731,14 +728,14 @@
           sEmail === 'error' ? emailValidation.message('email') : '',
         )}
       </div>
-      <p class="small muted">Vazio apaga o e-mail. A senha e o link de {target.name} não mudam.</p>
+      <p class="small muted">{t.users.emailHint(target.name)}</p>
       {#if !data.emailEnabled}{@render noDelivery()}{/if}
       {#if emailError}<p class="small error">{emailError}</p>{/if}
       <div class="row">
         <span class="spacer"></span>
-        <button type="button" class="ghost" onclick={closeEmail}>cancelar</button>
+        <button type="button" class="ghost" onclick={closeEmail}>{t.common.cancel}</button>
         <button class="primary" type="submit" disabled={savingEmail}>
-          {savingEmail ? 'salvando…' : 'salvar'}
+          {savingEmail ? t.users.saving : t.users.save}
         </button>
       </div>
     </form>
@@ -748,43 +745,42 @@
 {#if confirming?.action === 'link'}
   {@const target = confirming.u}
   <ConfirmDialog
-    title="Redefinir a senha de {target.name}?"
-    confirmLabel="redefinir senha"
+    title={t.users.resetTitle(target.name)}
+    confirmLabel={t.users.resetConfirm}
     danger
     onconfirm={() => {
       void run('link', target);
     }}
     oncancel={() => (confirming = null)}
   >
-    A senha atual de {target.name} deixa de valer agora, e os aparelhos em que ela entrou saem na hora.
-    O dwnvr gera um link novo, e ela volta a entrar definindo uma senha nova por ele.
+    {t.users.resetExplain(target.name)}
   </ConfirmDialog>
-{:else if confirming?.action === 'foto'}
+{:else if confirming?.action === 'photo'}
   {@const target = confirming.u}
   <ConfirmDialog
-    title="Remover a foto de {target.name}?"
-    confirmLabel="remover a foto"
+    title={t.users.removePhotoTitle(target.name)}
+    confirmLabel={t.users.removePhotoConfirm}
     danger
     onconfirm={() => {
-      void run('foto', target);
+      void run('photo', target);
     }}
     oncancel={() => (confirming = null)}
   >
-    A foto é apagada, e no lugar dela ficam as iniciais. {target.name} pode pôr outra pela Minha conta.
+    {t.users.removePhotoExplain(target.name)}
   </ConfirmDialog>
-{:else if confirming?.action === 'remover'}
+{:else if confirming?.action === 'remove'}
   {@const target = confirming.u}
   <ConfirmDialog
-    title="Remover {target.name}?"
-    confirmLabel="remover"
+    title={t.users.removeTitle(target.name)}
+    confirmLabel={t.users.removeConfirm}
     danger
     onconfirm={() => {
-      void run('remover', target);
+      void run('remove', target);
     }}
     oncancel={() => (confirming = null)}
   >
-    {target.name} sai na hora de todos os aparelhos, e o usuário <strong>@{target.username}</strong> fica
-    livre.
+    {t.users.removeExplainBefore(target.name)}<strong>@{target.username}</strong>{t.users
+      .removeExplainAfter}
   </ConfirmDialog>
 {/if}
 

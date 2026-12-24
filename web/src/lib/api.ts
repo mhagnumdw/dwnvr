@@ -13,6 +13,7 @@
 import { areaInQuery } from './area.ts';
 import type { FilterArea, Point, Rule } from './area.ts';
 import type { FamilyName } from './icons.ts';
+import { t } from './i18n/language.ts';
 
 let onUnauthorized = () => {
   // nobody has asked for the notice yet: App registers its own on mount
@@ -45,11 +46,11 @@ export async function media(url: string, signal: AbortSignal) {
 async function check(res: Response) {
   if (res.status === 401) {
     onUnauthorized();
-    throw new ApiError('sessão expirada', 401);
+    throw new ApiError(t.api.sessionExpired, 401);
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string; fields?: FieldErrors };
-    throw new ApiError(body.error ?? `o servidor respondeu ${res.status}`, res.status, body.fields);
+    throw new ApiError(body.error ?? t.api.httpStatus(res.status), res.status, body.fields);
   }
 }
 
@@ -78,7 +79,7 @@ export class TooManyAttempts extends ApiError {
   readonly seconds: number;
 
   constructor(seconds: number) {
-    super('muitas tentativas', 429);
+    super('too many attempts', 429);
     // Without the header, or with garbage in it, wait the minimum: the server
     // rejects again if it is still too early, and sends the right number.
     this.seconds = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 1;
@@ -109,7 +110,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     });
     if (res.status === 429) throw new TooManyAttempts(Number(res.headers.get('Retry-After')));
-    if (!res.ok) throw new ApiError('usuário ou senha inválidos', res.status);
+    if (!res.ok) throw new ApiError(t.api.wrongLogin, res.status);
     return (await res.json()) as WithPerson;
   },
 
@@ -671,8 +672,8 @@ export interface AlertsDropped {
 // The alert notifier by the name the server gives it, as it reads in the
 // sentence: "Alertas por e-mail". A notifier the screen does not know yet goes
 // out by its own name.
-export const ALERT_NOTIFIERS: Readonly<Record<string, string>> = { email: 'por e-mail' };
-export const alertNotifier = (name: string) => ALERT_NOTIFIERS[name] ?? `por ${name}`;
+export const alertNotifier = (name: string) =>
+  name === 'email' ? t.alertNotifiers.email : t.alertNotifiers.other(name);
 
 // An alert notifier failing since `since`, with the error of the most recent
 // failure. It disappears on the first send that works.
