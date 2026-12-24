@@ -322,7 +322,13 @@ from `alerts.email.to` and `smtp`, and `smtpError`, the reason the `smtp`
 section was rejected at boot:
 
 ```json
-"alertEmail": { "missing": ["smtp"], "smtpError": "smtp.from vazio" }
+"alertEmail": {
+  "missing": ["smtp"],
+  "smtpError": {
+    "error": "smtp.from empty, and smtp.username isn't an e-mail address: set the sender in smtp.from",
+    "code": "smtpFromEmpty"
+  }
+}
 ```
 
 go2rtc only reads `go2rtc.yaml` when it starts. When the file says one thing
