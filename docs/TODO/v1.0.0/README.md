@@ -78,7 +78,7 @@ próxima, em andamento ou concluída, com a data.
   - [x] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, no PR #110; Usuários, Diagnóstico, Minha conta e Convite no PR #114, em 24/12/2026
   - [x] As mensagens do servidor: PR #115, em 24/12/2026
   - [x] Os e-mails, com a chave `language` no `dwnvr.yaml`: PR #117, em 24/12/2026
-  - [ ] Datas, números e plural: o mecanismo no PR #108; segue tela a tela
+  - [x] Datas, números e plural: o mecanismo no PR #108, tela a tela nos PRs seguintes, e a conferência final em 25/12/2026, que corrigiu quatro textos com o número 1
   - [x] A escolha do idioma: PR #116, em 24/12/2026
 - [ ] **Etapa 6 - tela de configuração global**: não começou ([configuracao-global.md](configuracao-global.md))
   - [ ] Revisar o estudo de 07/10 com o que mudou

@@ -1042,8 +1042,10 @@
             </div>
 
             <div class="row wrap small muted numbers">
-              <span><b class="mono">{funnel.total}</b> {t.diagnostics.motionMarks}</span>
-              <span><b class="mono">{sum.object}</b> {t.diagnostics.becameObject}</span>
+              <span
+                ><b class="mono">{funnel.total}</b> {t.diagnostics.motionMarks(funnel.total)}</span
+              >
+              <span><b class="mono">{sum.object}</b> {t.diagnostics.becameObject(sum.object)}</span>
               <!-- Two times, not one: analyzing is the detector looking, the
                    wait is how long the mark sat in the queue before it - and
                    that is the one that grows when the device cannot keep up.

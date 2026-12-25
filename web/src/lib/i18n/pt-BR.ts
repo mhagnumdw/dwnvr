@@ -75,7 +75,7 @@ const ptBR = {
 
   camerasButton: {
     label: 'câmeras',
-    all: (total: number) => `câmeras: todas as ${total}`,
+    all: (total: number) => (total === 1 ? 'câmeras: a única' : `câmeras: todas as ${total}`),
     some: (checked: number, total: number) => `câmeras: ${checked} de ${total}`,
   },
 
@@ -1315,12 +1315,12 @@ const ptBR = {
       lost: 'não analisadas',
     },
     // Each one comes right after its number, in bold.
-    motionMarks: 'marcas de movimento',
-    becameObject: 'viraram objeto na timeline',
+    motionMarks: (n: number) => `${n === 1 ? 'marca' : 'marcas'} de movimento`,
+    becameObject: (n: number) => `${n === 1 ? 'virou' : 'viraram'} objeto na timeline`,
     inferenceBefore: 'analisar leva ',
     inferenceAfter: ' por marca',
     queueWait: 'espera de cada marca na fila ',
-    unanalyzed: (n: number) => `das ${n} não analisadas:`,
+    unanalyzed: (n: number) => (n === 1 ? 'da 1 não analisada:' : `das ${n} não analisadas:`),
     noVideo: 'sem vídeo inteiro para mandar, logo depois de conectar',
     corrupted: 'vídeo corrompido vindo da câmera',
     detectorSilent: 'o detector de objetos não respondeu',
