@@ -62,7 +62,7 @@ const enUS: Catalog = {
 
   camerasButton: {
     label: 'cameras',
-    all: (total) => `cameras: all ${total}`,
+    all: (total) => (total === 1 ? 'cameras: the only one' : `cameras: all ${total}`),
     some: (checked, total) => `cameras: ${checked} of ${total}`,
   },
 
@@ -1122,8 +1122,8 @@ const enUS: Catalog = {
         "Marks with no result yet: waiting for the best frame (up to 3 s), waiting their turn in the queue, or being analyzed now. The queue chip and the table's dots count only the ones waiting their turn.",
       lost: 'not analyzed',
     },
-    motionMarks: 'motion marks',
-    becameObject: 'became an object on the timeline',
+    motionMarks: (n) => `motion ${n === 1 ? 'mark' : 'marks'}`,
+    becameObject: () => 'became an object on the timeline',
     inferenceBefore: 'analysis takes ',
     inferenceAfter: ' per mark',
     queueWait: 'wait of each mark in the queue ',
