@@ -734,7 +734,7 @@ model, lives outside the binary, in the optional `dwnvr-detect` container.
 │   ├── recorder/           one recorder per camera: cuts at keyframes and writes
 │   ├── retention/          deletes the oldest when quota, age or disk run out
 │   ├── store/              on-disk layout and NDJSON index
-│   └── users/              users.json, each one's role and e-mail, the invite link, the password hash (PBKDF2, one account at a time), the photo and the last access
+│   └── users/              users.json, each one's role, e-mail and language, the invite link, the password hash (PBKDF2, one account at a time), the photo and the last access
 ├── dwnvr-detect/           the object detector, optional, in a separate container (see dwnvr-detect/README.md)
 ├── web/                    Svelte 5 + TypeScript + Vite UI (see web/README.md)
 ├── docs/                   long-form documentation (see docs/README.md)

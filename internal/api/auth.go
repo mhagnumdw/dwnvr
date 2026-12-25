@@ -43,6 +43,9 @@ type person struct {
 	Owner bool `json:"owner"`
 	// Avatar is the photo id (see GET /api/avatar), or empty.
 	Avatar string `json:"avatar,omitempty"`
+	// Language is the one they chose (see users.Languages), or empty: the
+	// screen follows the browser's.
+	Language string `json:"language,omitempty"`
 
 	// credential is what ties the cookie to the person's password (see
 	// sessionKey): the owner's password, or the value stored in users.json.
@@ -65,14 +68,15 @@ func (s *Server) who(username string) (person, bool) {
 			name = username
 		}
 		return person{Username: username, Name: name, Role: users.RoleAdmin, Owner: true,
-			Avatar: owner.Avatar, credential: s.cfg.Server.Password}, true
+			Avatar: owner.Avatar, Language: users.KnownLanguage(owner.Language),
+			credential: s.cfg.Server.Password}, true
 	}
 	u, ok := s.users.Find(username)
 	if !ok || u.PasswordHash == "" {
 		return person{}, false
 	}
 	return person{Username: u.Username, Name: u.Name, Role: u.Role, Avatar: u.Avatar,
-		credential: u.PasswordHash}, true
+		Language: users.KnownLanguage(u.Language), credential: u.PasswordHash}, true
 }
 
 // whoLogsIn finds the person by what they typed at login: the username or, with

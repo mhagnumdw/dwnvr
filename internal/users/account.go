@@ -1,9 +1,14 @@
 package users
 
-import "context"
+import (
+	"context"
 
-// My account: what each person changes about themselves. The name and the
-// photo apply to the owner too; their password stays in dwnvr.yaml.
+	"github.com/mhagnumdw/dwnvr/internal/message"
+)
+
+// My account: what each person changes about themselves. The name, the
+// photo and the language apply to the owner too; their password stays in
+// dwnvr.yaml.
 
 // ChangePassword changes the password of someone who already has one,
 // asking for the current one. The person's sessions drop, because the cookie
@@ -65,6 +70,26 @@ func (c *Registry) Rename(username, name string) (string, error) {
 			return ErrNotFound
 		}
 		a.Users[i].Name = name
+		return nil
+	})
+}
+
+// SetLanguage stores the language the person, or the owner, chose. Empty goes
+// back to not having chosen: the screen follows the browser's.
+func (c *Registry) SetLanguage(username, language string) error {
+	if language != "" && KnownLanguage(language) == "" {
+		return ValidationError{msgLanguageUnknown.With(message.Params{"language": language})}
+	}
+	return c.Update(func(a *FileData) error {
+		if username == c.owner {
+			a.Owner.Language = language
+			return nil
+		}
+		i := c.indexOf(a, username)
+		if i < 0 {
+			return ErrNotFound
+		}
+		a.Users[i].Language = language
 		return nil
 	})
 }

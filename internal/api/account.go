@@ -105,6 +105,26 @@ func (s *Server) handleChangeName(w http.ResponseWriter, r *http.Request) {
 	s.accountResponse(w, p.Username)
 }
 
+// handleChangeLanguage stores the language one chose for the screen. Empty goes
+// back to the browser's.
+func (s *Server) handleChangeLanguage(w http.ResponseWriter, r *http.Request) {
+	if s.noRegistry(w) {
+		return
+	}
+	var req struct {
+		Language string `json:"language"`
+	}
+	if !readBody(w, r, &req) {
+		return
+	}
+	p := personOf(r)
+	if err := s.users.SetLanguage(p.Username, req.Language); err != nil {
+		s.reject(w, msgChangingLang, err)
+		return
+	}
+	s.accountResponse(w, p.Username)
+}
+
 // handleChangeAvatar stores one's own photo. The body is the JPEG, already
 // shrunk by the browser; above the cap, reading stops midway.
 func (s *Server) handleChangeAvatar(w http.ResponseWriter, r *http.Request) {

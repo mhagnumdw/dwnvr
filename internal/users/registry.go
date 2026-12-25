@@ -53,6 +53,8 @@ type Owner struct {
 	Name string `json:"name,omitempty"`
 	// Avatar is the id of the photo in the avatars/ folder, or empty (see SetAvatar).
 	Avatar string `json:"avatar,omitempty"`
+	// Language is the same as User's.
+	Language string `json:"language,omitempty"`
 }
 
 type User struct {
@@ -72,7 +74,10 @@ type User struct {
 	// replaces this one.
 	Link *Link `json:"invite,omitempty"`
 	// Avatar is the id of the photo in the avatars/ folder, or empty (see SetAvatar).
-	Avatar    string    `json:"avatar,omitempty"`
+	Avatar string `json:"avatar,omitempty"`
+	// Language is the one the person chose, one of Languages, or empty while they
+	// haven't: the screen follows the browser's. Read it through KnownLanguage.
+	Language  string    `json:"language,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	// ActiveSince is when the person set the password through the link, or
 	// zero while they haven't. Changing one's own password doesn't touch it; a new
@@ -223,6 +228,15 @@ func ValidatePassword(password string) error {
 		return ValidationError{msgPassTooLong.With(message.Params{"max": MaxPasswordLen})}
 	}
 	return nil
+}
+
+// KnownLanguage is the language, if it's one of Languages, or empty: one
+// written wrong by hand in the file counts as not chosen.
+func KnownLanguage(language string) string {
+	if slices.Contains(Languages, language) {
+		return language
+	}
+	return ""
 }
 
 // Registry is users.json loaded. It's read once, at boot, and each change

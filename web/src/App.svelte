@@ -24,7 +24,7 @@
   import { noticesOf, noticesSummary } from './lib/notices.ts';
   import { closeNotice } from './lib/snackbar.svelte.ts';
   import { installTouchHint } from './lib/touchHint.ts';
-  import { t } from './lib/i18n/language.ts';
+  import { followChoice, t } from './lib/i18n/language.ts';
   import Login from './routes/Login.svelte';
   import Live from './routes/Live.svelte';
   import Recordings from './routes/Recordings.svelte';
@@ -264,6 +264,7 @@
   });
 
   async function afterLogin(person: Person) {
+    if (followChoice(person.language)) return;
     session.authenticated = true;
     session.person = person;
     maybeNewVersion();

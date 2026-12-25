@@ -112,7 +112,8 @@ Without credentials in `dwnvr.yaml`, authentication is off, the people in
 The `user` only comes with `authenticated: true`; with authentication off, it
 comes with `"role": "admin"` and `"owner": true`, with no `username` or `name`.
 The `avatar` is the id of the photo (see [My account](#my-account)) and only
-comes with a photo. `POST /api/login` returns the same `user`, together with
+comes with a photo; the `language`, `"pt-BR"` or `"en-US"`, only comes when the
+person chose one, and without it the screen follows the browser's. `POST /api/login` returns the same `user`, together with
 `"ok": true`.
 
 ### The login
@@ -1036,6 +1037,7 @@ belongs to, and everything responds `409`. In the interface this is the
 | `GET /api/account` | who is logged in and the form's numbers |
 | `POST /api/account/password` | changes their own password, `{"currentPassword", "newPassword"}`; the owner gets `409` |
 | `POST /api/account/name` | changes their own display name, `{"name"}` |
+| `POST /api/account/language` | stores the language of their screen, `{"language"}`: `"pt-BR"`, `"en-US"` or `""`, which goes back to the browser's |
 | `PUT /api/account/avatar` | stores their own photo: the body is the JPEG, already downsized |
 | `DELETE /api/account/avatar` | removes their own photo |
 | `GET /api/avatar?id=` | the photo: their own, or any for the admin |
@@ -1061,6 +1063,13 @@ another to generate the new one. A wrong current password, or a new one outside
 8 to 128 characters, is `400` with the reason, and nothing drops. Once changed,
 the person's other devices go back to the login (see
 [The cookie](#the-cookie)).
+
+**The language** goes with the person to every device they sign in on. An
+unknown one is `400`; one written by hand in `users.json` counts as not chosen.
+The screen keeps a copy in the browser (`dwnvr.language`, in `localStorage`), so
+it already opens in the right language, and drops it when signing out: the login
+screen follows the browser's. Without authentication on, the screen always
+follows the browser's.
 
 **The photo** is downsized in the browser: the original doesn't leave the
 device. It crops the center square, scales down to `sidePx` pixels and

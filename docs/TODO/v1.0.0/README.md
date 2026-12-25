@@ -76,7 +76,7 @@ próxima, em andamento ou concluída, com a data.
 - [ ] **Etapa 5 - i18n, pt-BR e en-US**: em andamento desde 04/12/2026, decisões tomadas ([i18n.md](i18n.md))
   - [x] O mecanismo e os dois catálogos: PR #108, em 04/12/2026
   - [x] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, no PR #110; Usuários, Diagnóstico, Minha conta e Convite no PR #114, em 24/12/2026
-  - [ ] As mensagens do servidor
+  - [x] As mensagens do servidor: PR #115, em 24/12/2026
   - [ ] Os e-mails
   - [ ] Datas, números e plural: o mecanismo no PR #108; segue tela a tela
   - [ ] A escolha do idioma

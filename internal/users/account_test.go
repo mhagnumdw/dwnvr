@@ -84,6 +84,45 @@ func TestRename(t *testing.T) {
 	}
 }
 
+func TestSetLanguage(t *testing.T) {
+	c := emptyRegistry(t)
+	if _, err := c.Create("maria", "Maria", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetLanguage("maria", "en-US"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetLanguage("admin", "pt-BR"); err != nil {
+		t.Fatal(err)
+	}
+	var rejected ValidationError
+	if err := c.SetLanguage("maria", "en"); !errors.As(err, &rejected) {
+		t.Errorf("unknown language: %v", err)
+	}
+	if err := c.SetLanguage("jose", "en-US"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("nonexistent person: %v", err)
+	}
+
+	// A new link drops the password, and not the language.
+	if _, err := c.NewLink("maria"); err != nil {
+		t.Fatal(err)
+	}
+	reread, _, err := Open(c.path, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := reread.Find("maria"); u.Language != "en-US" || reread.Owner().Language != "pt-BR" {
+		t.Errorf("in the file: %q and %q", u.Language, reread.Owner().Language)
+	}
+
+	if err := c.SetLanguage("maria", ""); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := c.Find("maria"); u.Language != "" {
+		t.Errorf("back to the browser's: %q", u.Language)
+	}
+}
+
 // testPhoto is a gray JPEG of side x height.
 func testPhoto(t *testing.T, side, height int) []byte {
 	t.Helper()

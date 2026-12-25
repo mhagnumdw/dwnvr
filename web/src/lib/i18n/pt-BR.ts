@@ -744,6 +744,7 @@ const ptBR = {
     nameEmpty: 'nome vazio',
     nameTooLong: ({ max }: { max: number }) => `nome com mais de ${max} caracteres`,
     nameControlChar: 'nome com caractere de controle',
+    languageUnknown: ({ language }: { language: string }) => `idioma desconhecido "${language}"`,
     emailTooLong: ({ max }: { max: number }) => `e-mail com mais de ${max} caracteres`,
     emailTaken: 'já existe alguém com este e-mail',
     emailInvalid: 'e-mail inválido: escreva só o endereço, como fulano@exemplo.com',
@@ -791,6 +792,7 @@ const ptBR = {
     changingEmail: 'trocando o e-mail',
     checkingEmail: 'conferindo o e-mail',
     changingName: 'trocando o nome',
+    changingLanguage: 'trocando o idioma',
     passwordChanging: 'trocando a senha',
     passwordSetting: 'definindo a senha',
     openingSessionAfterChange: 'abrindo a sessão de quem acabou de trocar a senha',
@@ -1472,6 +1474,11 @@ const ptBR = {
       dark: 'Escuro',
       'dark-dim': 'Pouco escuro',
     },
+    language: 'Idioma',
+    languageHint: 'Vale em todos os aparelhos em que você entrar.',
+    // The choice that undoes the choice. The languages themselves are in
+    // `LANGUAGE_NAMES`, each one in its own language.
+    browserLanguage: 'Idioma do navegador',
     passwordChange: 'Trocar senha',
     // Around the file and the setting where the owner's password lives.
     ownerPasswordBefore: 'A senha do administrador fica no ',

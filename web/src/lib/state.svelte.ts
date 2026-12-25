@@ -22,6 +22,7 @@ import type {
   Stream,
   Uptime,
 } from './api.ts';
+import { followChoice } from './i18n/language.ts';
 import { NOTICES_POLL_MS } from './notices.ts';
 
 export const session = $state<{
@@ -172,6 +173,9 @@ const RELEASE_CACHE_MS = 12 * 60 * 60 * 1000;
 export async function checkSession() {
   try {
     const s = await api.session();
+    // Without a session the copy on this device stays: whoever comes back after
+    // the session expired is probably the same person.
+    if (s.user && followChoice(s.user.language)) return;
     session.authRequired = s.authRequired;
     session.authenticated = s.authenticated;
     session.person = s.user ?? null;
@@ -183,7 +187,11 @@ export async function checkSession() {
 
 export async function logout() {
   try {
-    await api.logout();
+    const res = await api.logout();
+    // The login screen is in the browser's language: the choice goes away with
+    // the person. Only once the server has ended the session, or the reload
+    // would sign them back in.
+    if (res.ok && followChoice(undefined)) return;
   } catch {
     // Logging out is, first of all, local: if the request fails, dropping the
     // session here is still what the user asked for - and the signed cookie

@@ -154,6 +154,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/account", s.requireAuth(s.handleAccount))
 	mux.HandleFunc("POST /api/account/password", s.requireAuth(s.handleChangePassword))
 	mux.HandleFunc("POST /api/account/name", s.requireAuth(s.handleChangeName))
+	mux.HandleFunc("POST /api/account/language", s.requireAuth(s.handleChangeLanguage))
 	mux.HandleFunc("PUT /api/account/avatar", s.requireAuth(s.handleChangeAvatar))
 	mux.HandleFunc("DELETE /api/account/avatar", s.requireAuth(s.handleRemoveAvatar))
 	mux.HandleFunc("GET /api/avatar", s.requireAuth(s.handleAvatar))
