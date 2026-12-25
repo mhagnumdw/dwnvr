@@ -2,6 +2,27 @@
 
 > Generated automatically on release by git-cliff (`.github/workflows/release.yml`); dates in UTC; do not edit by hand.
 
+## [v0.18.0](https://github.com/mhagnumdw/dwnvr/compare/v0.17.0...v0.18.0) (2026-12-25)
+
+### Added
+
+- feat: e-mails in Portuguese or English ([#117](https://github.com/mhagnumdw/dwnvr/pull/117)) ([ea3c7955](https://github.com/mhagnumdw/dwnvr/commit/ea3c7955cd0ed8f2736be3a3d561abe92b885897))
+- feat: choose the language of the screen in My account ([#116](https://github.com/mhagnumdw/dwnvr/pull/116)) ([25fd002f](https://github.com/mhagnumdw/dwnvr/commit/25fd002f9d3ddb5867866a86da8623429f36aa09))
+- feat: messages from the server in the language of the screen ([#115](https://github.com/mhagnumdw/dwnvr/pull/115)) ([47e020ee](https://github.com/mhagnumdw/dwnvr/commit/47e020ee36ce4ea696a9d85a8433124715aee2da))
+- feat(web): Users, Diagnostics, My account and invite in English ([#114](https://github.com/mhagnumdw/dwnvr/pull/114)) ([5e4c6eb3](https://github.com/mhagnumdw/dwnvr/commit/5e4c6eb3601947a385e47c48dc6c493791e064e1))
+- feat(web): Cameras, areas and alerts in English ([#110](https://github.com/mhagnumdw/dwnvr/pull/110)) ([31406c8b](https://github.com/mhagnumdw/dwnvr/commit/31406c8b34c550ecc8246dc898e79df2755edc09))
+- feat(web): Live, Recordings and Detections in English ([#109](https://github.com/mhagnumdw/dwnvr/pull/109)) ([695c7114](https://github.com/mhagnumdw/dwnvr/commit/695c711441b3c4b48759a4b5a515cbe52b487925))
+- feat(web): screen language and the first texts in English ([#108](https://github.com/mhagnumdw/dwnvr/pull/108)) ([0244241b](https://github.com/mhagnumdw/dwnvr/commit/0244241ba21cfcb7631c1b70dd51bdd64f750b94))
+
+### Fixed
+
+- fix(web): singular texts when the count is 1 ([#118](https://github.com/mhagnumdw/dwnvr/pull/118)) ([ad981c94](https://github.com/mhagnumdw/dwnvr/commit/ad981c9476818452e71adf2dd42ffbf604069688))
+
+### Docs
+
+- docs(todo): take the custom palette out of 1.0.0 ([cb1817e7](https://github.com/mhagnumdw/dwnvr/commit/cb1817e7b61a4f1965bb8b970ecc0f384455ca6e))
+- docs(todo): stage 3 released as v0.17.0 ([a925cbd9](https://github.com/mhagnumdw/dwnvr/commit/a925cbd95b1e64c2947b6765651cfd7e39106c2c))
+
 ## [v0.17.0](https://github.com/mhagnumdw/dwnvr/compare/v0.16.0...v0.17.0) (2026-11-28)
 
 ### Added
