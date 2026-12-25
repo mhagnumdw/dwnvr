@@ -28,7 +28,7 @@ import (
 )
 
 type Server struct {
-	cfg    *config.Config
+	live   *config.Live
 	store  *store.Store
 	client *go2rtc.Client
 	mgr    *recorder.Manager
@@ -80,16 +80,20 @@ type Server struct {
 
 // New builds the HTTP server with the pieces main already opened, and the login
 // limit from the config.
-func New(cfg *config.Config, st *store.Store, client *go2rtc.Client,
+func New(live *config.Live, st *store.Store, client *go2rtc.Client,
 	mgr *recorder.Manager, ret *retention.Manager, cad *users.Registry,
 	accesses *users.AccessLog, sending email.Sender, secret []byte, log *slog.Logger) *Server {
 
-	s := &Server{cfg: cfg, store: st, client: client, mgr: mgr, ret: ret,
+	s := &Server{live: live, store: st, client: client, mgr: mgr, ret: ret,
 		users: cad, accesses: accesses, sending: sending, sessionSecret: secret, log: log,
 		startedAt: time.Now()}
-	s.loginLimit, s.proxies = loginLimiter(cfg.Server)
+	s.loginLimit, s.proxies = loginLimiter(s.cfg().Server)
 	return s
 }
+
+// cfg is the configuration in effect. The Settings screen may swap it at any
+// moment: whoever reads two related values takes it once.
+func (s *Server) cfg() *config.Config { return s.live.Get() }
 
 // loginLimiter builds the login limit from the config, already checked at boot
 // (see config.Load): an invalid proxy list there has already fallen back to the
@@ -173,6 +177,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/cameras", s.requireAdmin(s.handleDeleteCamera))
 	mux.HandleFunc("GET /api/streams/probe", s.requireAdmin(s.handleProbeStream))
 	mux.HandleFunc("POST /api/go2rtc/restart", s.requireAdmin(s.handleRestartGo2rtc))
+	mux.HandleFunc("GET /api/settings", s.requireAdmin(s.handleSettings))
+	mux.HandleFunc("POST /api/settings", s.requireAdmin(s.handleSaveSettings))
 	mux.HandleFunc("GET /api/health", s.requireAdmin(s.handleHealth))
 	mux.HandleFunc("POST /api/reconnects/reset", s.requireAdmin(s.handleResetReconnects))
 	mux.HandleFunc("GET /api/health/server", s.requireAdmin(s.handleServerDiagnostics))
@@ -231,11 +237,12 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 		s.viewerCameras(w)
 		return
 	}
+	cfg := s.cfg()
 	raw := s.mgr.Cameras()
 	cams := make([]cameraInfo, len(raw))
 	registered := map[string]bool{}
 	for i, c := range raw {
-		cams[i] = cameraInfo{Camera: s.cfg.Resolve(c), Dir: s.store.Camera(c.ID).Dir()}
+		cams[i] = cameraInfo{Camera: cfg.Resolve(c), Dir: s.store.Camera(c.ID).Dir()}
 		registered[c.ID] = true
 	}
 
@@ -251,7 +258,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	// form starts from it, to follow the defaults of dwnvr.yaml. "ranges" gives
 	// the min/max of the inputs, so the screen enforces the same rule as the
 	// API.
-	resp := map[string]any{"cameras": cams, "defaults": s.cfg.Resolve(config.Camera{}),
+	resp := map[string]any{"cameras": cams, "defaults": cfg.Resolve(config.Camera{}),
 		"ranges": config.CameraRanges}
 
 	// The interface only shows the Detections tab with the object detector
@@ -326,10 +333,11 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 // only serves the Cameras screen, which belongs to the admin, and go2rtc is not even
 // queried: each opening of the screen would cost two calls to it.
 func (s *Server) viewerCameras(w http.ResponseWriter) {
+	cfg := s.cfg()
 	raw := s.mgr.Cameras()
 	cams := make([]config.Camera, len(raw))
 	for i, c := range raw {
-		cams[i] = s.cfg.Resolve(c)
+		cams[i] = cfg.Resolve(c)
 		// Of the alert only the enabled flag goes, which makes Detections show
 		// the "alerts only". Its families and areas stay with the admin: what
 		// alerted comes marked in each detection.
@@ -379,8 +387,9 @@ type failingNotifier struct {
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{"cameras": s.mgr.Status()}
 
-	if free, err := retention.FreeBytes(s.cfg.Storage.Root); err == nil {
-		total, _ := retention.TotalBytes(s.cfg.Storage.Root)
+	cfg := s.cfg()
+	if free, err := retention.FreeBytes(cfg.Storage.Root); err == nil {
+		total, _ := retention.TotalBytes(cfg.Storage.Root)
 		var used int64
 		for _, c := range s.mgr.Status() {
 			used += c.DiskBytes
@@ -389,8 +398,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 			"freeBytes":  free,
 			"totalBytes": total,
 			"dwnvrBytes": used,
-			"minFreeMB":  s.cfg.Storage.MinFreeMB,
-			"belowMin":   free < s.cfg.Storage.MinFreeMB<<20,
+			"minFreeMB":  cfg.Storage.MinFreeMB,
+			"belowMin":   free < cfg.Storage.MinFreeMB<<20,
 		}
 		// Orphans go separately, and not added to dwnvrBytes: they belong to
 		// dwnvr, but no retention limit reaches them, and that is what the
@@ -457,7 +466,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 			alerts["failing"] = failing
 		}
 	}
-	if av := s.cfg.Alerts.Email.Warnings; len(av) > 0 {
+	if av := cfg.Alerts.Email.Warnings; len(av) > 0 {
 		alerts["warnings"] = av
 	}
 	if len(alerts) > 0 {
@@ -500,15 +509,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	// The smtp section with a problem becomes a Warning on the screen, and not
 	// only a log line: email stays disabled until someone fixes dwnvr.yaml and
 	// restarts.
-	if s.cfg.SMTP.Problem != nil {
-		resp["smtp"] = s.cfg.SMTP.Problem
+	if cfg.SMTP.Problem != nil {
+		resp["smtp"] = cfg.SMTP.Problem
 	}
 
 	// users.json edited by hand with a problem too: the ignored entry does
 	// not get in, and the repeated email does not work for signing in. Without
 	// authentication the whole registry is ignored, and the warning would say
 	// nothing.
-	if s.cfg.Server.AuthEnabled() {
+	if cfg.Server.AuthEnabled() {
 		u := map[string]any{}
 		if err := s.users.Unreadable(); err != nil {
 			u["error"] = err.Error()
@@ -584,6 +593,9 @@ func (s *Server) fail(w http.ResponseWriter, what message.Kind, err error) {
 type statusWriter struct {
 	http.ResponseWriter
 	code int
+	// asking marks a refusal that is a question to the person, like the
+	// confirmation of a deletion: nothing went wrong, and it isn't logged.
+	asking bool
 }
 
 func (w *statusWriter) WriteHeader(code int) {
@@ -602,7 +614,7 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 		// hundreds of segments, logging everything would drown the server
 		// journal. 429 stays out: whoever goes over the limit insists, and the
 		// limiter already logs the start of each episode (see limitLogin).
-		if sw.code >= 400 && sw.code != http.StatusTooManyRequests {
+		if sw.code >= 400 && sw.code != http.StatusTooManyRequests && !sw.asking {
 			log.Warn("request rejected", "status", sw.code,
 				"method", r.Method, "path", r.URL.Path, "from", r.RemoteAddr, forwarded(r))
 		}

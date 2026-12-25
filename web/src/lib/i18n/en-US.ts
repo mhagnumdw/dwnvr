@@ -268,6 +268,7 @@ const enUS: Catalog = {
     users: 'Users',
     diagnostics: 'Diagnostics',
     account: 'My account',
+    settings: 'Settings',
   },
 
   roles: {
@@ -420,11 +421,10 @@ const enUS: Catalog = {
           : 'the smtp section is missing from dwnvr.yaml. With it'
       }${
         noList
-          ? ' and the alerts.email.to list, the alert goes out by e-mail.'
-          : ', the alert goes out by e-mail to the alerts.email.to list.'
+          ? ' and with the addresses in Settings, the alert goes out by e-mail.'
+          : ', the alert goes out to the addresses in Settings.'
       }`,
-    noList:
-      'To get it by e-mail, put the addresses in alerts.email.to in dwnvr.yaml and restart dwnvr.',
+    noList: 'To get it by e-mail, put the addresses in Settings, through the icon at the top.',
     limit:
       "No alert doesn't mean nobody came: the alert only goes out for what the detection marks, and it doesn't catch every arrival.",
   },
@@ -779,6 +779,17 @@ const enUS: Catalog = {
       `alerts.email.to "${value}" isn't an e-mail address and was left out of the list`,
     alertsWithoutSmtp:
       'the smtp section is missing, and without it the alerts.email.to list gets nothing',
+    // The Settings screen. `field` is the option as dwnvr.yaml has it.
+    settingUnknown: ({ field }) => `${field} isn't an option of the Settings screen`,
+    settingUnreadable: ({ field }) => `${field}: value not accepted`,
+    publicUrlInvalid: ({ value }) =>
+      `"${value}" isn't dwnvr's address: use one like https://dwnvr.example.ts.net`,
+    addressInvalid: ({ value }) => `"${value}" isn't an e-mail address`,
+    settingsUnreadable:
+      "settings.json can't be read, and nothing is saved over it: fix the file, or delete it, and restart dwnvr",
+    settingsDeleteRecordings: 'this change deletes recordings, and needs a confirmation',
+    countingRecordingsToDelete: 'checking which recordings the change deletes',
+    savingSettings: 'writing settings.json',
     // A camera that wasn't saved, and what is wrong in it. `field` is the field as cameras.json has it.
     cameraRejected: ({ problems }) => problems.join('; '),
     cameraIdEmpty: 'empty id',
@@ -1252,6 +1263,62 @@ const enUS: Catalog = {
     removeExplainBefore: (name) =>
       `${name} is signed out of every device right away, and the username `,
     removeExplainAfter: ' becomes available.',
+  },
+
+  settings: {
+    loadFailed: (error) => `Couldn't read the settings: ${error}`,
+    groups: { recording: 'Recording', detection: 'Detection', emails: 'E-mails' },
+    names: {
+      'defaults.maxDays': 'Keep at most',
+      'storage.minFreeMB': 'Minimum free disk space',
+      'defaults.detect': 'Mark motion on the timeline',
+      'defaults.detectSensitivity': 'Sensitivity',
+      'alerts.email.to': 'Who gets the alerts',
+      'server.publicUrl': "dwnvr's address",
+      language: 'Language of the e-mails',
+    },
+    noLimit: 'no limit',
+    on: 'on',
+    off: 'off',
+    nobody: 'nobody',
+    none: 'none',
+    here: 'set on this screen',
+    hereOverFile: (value) => `set on this screen; in the file: ${value}`,
+    hereOverDefault: (value) => `set on this screen; default: ${value}`,
+    backToFile: 'go back to the file',
+    backToDefault: 'go back to the default',
+    fromFile: 'from dwnvr.yaml',
+    fromDefault: "dwnvr's default",
+    unsaved: 'change not saved',
+    saved: 'Saved. Already in effect.',
+    maxDaysLabel: 'Keep at most (days)',
+    maxDaysHint:
+      "Applies to the cameras without a limit of their own. Each one's quota still applies.",
+    maxDaysOff: "0 = no age limit: each camera's quota and the minimum free space still apply.",
+    minFreeLabel: 'Minimum free disk space (MB)',
+    minFreeHint: (size) =>
+      `= ${size}. Below this, dwnvr deletes the oldest recordings of all cameras.`,
+    minFreeOff: '0 = off: dwnvr deletes nothing to keep free space on the disk.',
+    disk: (free, total) => `Now: ${free} free of ${total}.`,
+    forWhoInherits: 'Applies to the cameras without a value of their own.',
+    perHour: (n) => `≈ ${n} marks per hour, on each camera.`,
+    ownValue: (cameras) =>
+      cameras.length === 1
+        ? `${cameras[0]} has its own value and doesn't follow.`
+        : `${cameras.join(', ')} have their own value and don't follow.`,
+    noSmtp:
+      'E-mail is off, and none of this goes out: the smtp section of dwnvr.yaml needs setting up.',
+    toPlaceholder: 'to@example.com',
+    toHint: 'Separate with commas. A single message goes to everyone.',
+    publicUrlHint: 'The alert e-mail uses it in the button that opens the recording.',
+    useThisAddress: (host) => `use ${host}`,
+    languageHint: "The one of the alerts, and of the invite of whoever hasn't chosen theirs.",
+    deleteTitle: 'Delete old recordings?',
+    deleteConfirm: 'save and delete',
+    deleteBefore: 'Saving deletes ',
+    deleteWhat: (days, cameras) =>
+      `${days} ${days === 1 ? 'day' : 'days'} of recordings, from ${cameras} ${cameras === 1 ? 'camera' : 'cameras'}`,
+    deleteWhen: "It happens within 1 minute of saving, and there's no undoing it.",
   },
 
   account: {

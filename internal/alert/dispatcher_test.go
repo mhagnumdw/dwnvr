@@ -236,3 +236,102 @@ func TestFailingNotifier(t *testing.T) {
 		t.Errorf("%d sends with a deadline, want 3", len(notifier.timeouts))
 	}
 }
+
+// TestSetNotifiers: the first notifier to show up asks for Run, the counts
+// survive the swap, and the failure only goes away with new recipients. With no
+// notifier left, the alert is only recorded.
+func TestSetNotifiers(t *testing.T) {
+	c := NewDispatcher(nil, silent())
+	broken := &fakeNotifier{err: errors.New("no route to host"), arrived: make(chan Alert, 1)}
+	if !c.SetNotifiers([]Notifier{broken}, false) {
+		t.Fatal("the first notifier didn't ask for Run")
+	}
+	c.send(context.Background(), alertOf(1))
+
+	if c.SetNotifiers([]Notifier{&fakeNotifier{}}, false) {
+		t.Error("asked for a second Run")
+	}
+	if e := c.NotifierStates()[0]; e.Failures != 1 || e.FailingSince.IsZero() || e.Err == nil {
+		t.Errorf("state %+v, want the failure to stay", e)
+	}
+	c.SetNotifiers([]Notifier{&fakeNotifier{}}, true)
+	if e := c.NotifierStates()[0]; e.Failures != 1 || !e.FailingSince.IsZero() || e.Err != nil {
+		t.Errorf("state %+v, want the count without the failure", e)
+	}
+
+	c.SetNotifiers(nil, true)
+	c.Receive(alertOf(2))
+	if n := len(c.queue); n != 0 || c.Total() != 1 {
+		t.Errorf("%d queued and %d in total, want 0 and 1", n, c.Total())
+	}
+}
+
+// heldNotifier says when its send started, and fails when it is released.
+type heldNotifier struct {
+	fakeNotifier
+	started, release chan struct{}
+}
+
+func (n *heldNotifier) Send(context.Context, Alert) error {
+	close(n.started)
+	<-n.release
+	return errors.New("old address")
+}
+
+// TestSwapDuringASend: the failure of a notifier that was swapped in the middle
+// of its send isn't pinned on the one that took its place.
+func TestSwapDuringASend(t *testing.T) {
+	old := &heldNotifier{started: make(chan struct{}), release: make(chan struct{})}
+	c := NewDispatcher([]Notifier{old}, silent())
+	done := make(chan struct{})
+	go func() {
+		c.send(context.Background(), alertOf(1))
+		close(done)
+	}()
+	<-old.started
+	c.SetNotifiers([]Notifier{&fakeNotifier{}}, true)
+	close(old.release)
+	<-done
+	if e := c.NotifierStates()[0]; e.Failures != 0 || !e.FailingSince.IsZero() {
+		t.Errorf("state %+v, want it clean", e)
+	}
+}
+
+// TestSwapKeepsTheResult: a swap that keeps the recipients, like another
+// language, doesn't drop the result of the send in progress.
+func TestSwapKeepsTheResult(t *testing.T) {
+	old := &heldNotifier{started: make(chan struct{}), release: make(chan struct{})}
+	c := NewDispatcher([]Notifier{old}, silent())
+	done := make(chan struct{})
+	go func() {
+		c.send(context.Background(), alertOf(1))
+		close(done)
+	}()
+	<-old.started
+	c.SetNotifiers([]Notifier{&fakeNotifier{}}, false)
+	close(old.release)
+	<-done
+	if e := c.NotifierStates()[0]; e.Failures != 1 || e.FailingSince.IsZero() {
+		t.Errorf("state %+v, want the failure", e)
+	}
+}
+
+// TestOnlyOneRun: a second Run gives way to the one already sending.
+func TestOnlyOneRun(t *testing.T) {
+	arrived := make(chan Alert)
+	c := NewDispatcher([]Notifier{&fakeNotifier{arrived: arrived}}, silent())
+	ctx := t.Context()
+	go c.Run(ctx)
+	c.Receive(alertOf(1))
+	<-arrived // the first one is at it
+	second := make(chan struct{})
+	go func() {
+		c.Run(ctx)
+		close(second)
+	}()
+	select {
+	case <-second:
+	case <-time.After(5 * time.Second):
+		t.Error("two Runs at the same time")
+	}
+}

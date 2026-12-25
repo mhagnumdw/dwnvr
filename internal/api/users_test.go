@@ -275,10 +275,10 @@ func TestAccessFromBeforeTheAccountIsHidden(t *testing.T) {
 	withAuth(t, s, fresh)
 
 	old := created.Add(-time.Hour).Format(time.RFC3339)
-	if err := os.WriteFile(s.cfg.AccessPath(), []byte(`{"lastAccess":{"maria":"`+old+`"}}`), 0o600); err != nil {
+	if err := os.WriteFile(s.cfg().AccessPath(), []byte(`{"lastAccess":{"maria":"`+old+`"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	accesses, err := users.OpenAccessLog(s.cfg.AccessPath(), s.log)
+	accesses, err := users.OpenAccessLog(s.cfg().AccessPath(), s.log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestNoAuthNoLastAccess(t *testing.T) {
 	if err := s.accesses.FlushPending(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(s.cfg.AccessPath()); !os.IsNotExist(err) {
+	if _, err := os.Stat(s.cfg().AccessPath()); !os.IsNotExist(err) {
 		t.Errorf("access.json created without authentication (stat: %v)", err)
 	}
 }

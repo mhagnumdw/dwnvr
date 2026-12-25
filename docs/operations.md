@@ -13,6 +13,7 @@ test the same files live in `./config/dwnvr`, `./storage` and
 | --- | --- | --- |
 | `/mnt/storage/dwnvr/config/dwnvr/dwnvr.yaml` | `/etc/dwnvr/dwnvr.yaml` | configuration, edited by hand |
 | `/mnt/storage/dwnvr/config/dwnvr/cameras.json` | `/etc/dwnvr/cameras.json` | cameras, written by the registration screen |
+| `/mnt/storage/dwnvr/config/dwnvr/settings.json` | `/etc/dwnvr/settings.json` | what was changed on the **Configuração** (Settings) screen, over `dwnvr.yaml` (0600); it only exists after the first change |
 | `/mnt/storage/dwnvr/config/dwnvr/.session-secret` | `/etc/dwnvr/.session-secret` | signs the session cookies (0600) |
 | `/mnt/storage/dwnvr/config/dwnvr/users.json` | `/etc/dwnvr/users.json` | the people besides the owner, written by the **Usuários** (Users) screen and by **Minha conta** (My account) (0600) |
 | `/mnt/storage/dwnvr/config/dwnvr/avatars/` | `/etc/dwnvr/avatars/` | each person's photo, a JPEG of up to 32 KB |
@@ -40,8 +41,9 @@ To find the paths of any installation:
 docker inspect dwnvr --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
 ```
 
-**Editing `cameras.json` by hand requires a restart** (`docker compose restart
-dwnvr`); through the registration screen the change takes effect immediately.
+**Editing `cameras.json` or `settings.json` by hand requires a restart**
+(`docker compose restart dwnvr`); through the screens the change takes effect
+immediately.
 An out-of-range value doesn't stop the boot: the default applies, and the
 warning appears on the **Diagnóstico** (Diagnostics) screen - see
 [Value out of range](configuration.md#value-out-of-range).

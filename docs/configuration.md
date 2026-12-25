@@ -3,7 +3,8 @@
 What dwnvr reads, what it writes, and what each recording policy costs in CPU
 and disk.
 
-- [The two files](#the-two-files)
+- [The files](#the-files)
+- [The Settings screen](#the-settings-screen)
 - [Per-camera policy](#per-camera-policy)
 - [Value out of range](#value-out-of-range)
 - [Retention](#retention)
@@ -14,20 +15,23 @@ and disk.
 - [The language of the e-mails](#the-language-of-the-e-mails)
 - [The dwnvr address](#the-dwnvr-address)
 
-## The two files
+## The files
 
 - **`dwnvr.yaml`** - infrastructure, edited by hand, **never rewritten** by the
   application. Every field is commented in
   [`dwnvr.example.yaml`](../dwnvr.example.yaml).
 - **`cameras.json`** - the list of cameras, written by the camera registration
   screen.
+- **`settings.json`** - what was changed on the
+  [Configuração (Settings) screen](#the-settings-screen), which applies over
+  `dwnvr.yaml`. It doesn't exist until the first change.
 
 They are separate because rewriting a YAML file erases the comments of whoever
-wrote it, and the registration screen has to save cameras on every click. The
-split also guarantees that a bug in the registration screen can't corrupt your
-infrastructure: dwnvr never writes to `dwnvr.yaml`.
+wrote it, and the screens have to save on every click. The split also guarantees
+that a bug in them can't corrupt your infrastructure: dwnvr never writes to
+`dwnvr.yaml`.
 
-Both live in the same directory - `/etc/dwnvr` in the Docker image - next to
+The three live in the same directory - `/etc/dwnvr` in the Docker image - next to
 `.session-secret`, which signs the session cookies, and `users.json`, the
 people who log in besides the owner in `dwnvr.yaml`, which the Usuários
 (Users) screen and Minha conta (My account) write (see
@@ -51,9 +55,59 @@ background, at most every 5 minutes and on shutdown: in a power outage, you
 lose at most those minutes. If it is unreadable, dwnvr still starts, logs a
 warning and starts the accesses over from zero.
 
-There is also a third file that dwnvr **only reads through the API, never
+There is also a file that dwnvr **only reads through the API, never
 opens**: `go2rtc.yaml`. It belongs to go2rtc, and configuring it is the
 installer's job. See [`go2rtc.example.yaml`](../go2rtc.example.yaml).
+
+## The Settings screen
+
+The **Configuração** (Settings) screen, through the icon at the top, only for
+the administrator, changes these options of `dwnvr.yaml` without editing the
+file and without restarting:
+
+| On the screen | Option | When it applies |
+| --- | --- | --- |
+| Guardar no máximo (Keep at most) | `defaults.maxDays` | on the next retention pass, within 1 minute |
+| Espaço livre mínimo no disco (Minimum free disk space) | `storage.minFreeMB` | on the next retention pass, within 1 minute |
+| Marcar movimento na timeline (Mark motion on the timeline) | `defaults.detect` | right away, without interrupting the recording |
+| Sensibilidade (Sensitivity) | `defaults.detectSensitivity` | right away, without interrupting the recording |
+| Quem recebe os alertas (Who gets the alerts) | `alerts.email.to` | on the next alert |
+| Endereço do dwnvr (dwnvr's address) | `server.publicUrl` | on the next alert |
+| Idioma dos e-mails (Language of the e-mails) | `language` | on the next e-mail |
+
+The others stay only in `dwnvr.yaml`, which is read when dwnvr starts: what
+connects dwnvr to the other containers, what is there for protection and what
+depends on each camera.
+
+**Which value applies.** The one from the screen (`settings.json`), then the one
+in `dwnvr.yaml`, then dwnvr's default, option by option. So changing in
+`dwnvr.yaml` an option already changed on the screen has no effect. The screen
+says where each value comes from, and has **voltar ao do arquivo** (go back to
+the file), which drops its choice.
+
+**The cameras.** The `defaults` only reach the camera that doesn't have a value
+of its own, set in its form.
+
+**What deletes recordings.** When the new maximum age or minimum free disk would
+delete recordings that the current ones wouldn't, the screen says how many days,
+from which cameras, and asks for a confirmation. There is no undoing it. On the
+screen, the minimum free disk goes up to a quarter of the disk; in `dwnvr.yaml`
+there is no ceiling.
+
+**The file.** `settings.json` is `0600`, with the options under the same names:
+
+```json
+{
+  "defaults.maxDays": 30,
+  "alerts.email.to": ["fulano@exemplo.com"]
+}
+```
+
+A value that isn't accepted, written by hand, gives way to the one in
+`dwnvr.yaml`, with a warning in the log and on the Diagnóstico (Diagnostics)
+screen. With the whole file unreadable, `dwnvr.yaml` applies, dwnvr starts and
+records, and the screen doesn't save until the file is fixed or deleted, and
+dwnvr restarted.
 
 ## Per-camera policy
 
@@ -530,12 +584,13 @@ card of the Diagnóstico and in the bell in the header, and also go to the log:
 e-mail alerts: alerts.email.to "Fulano <fulano@exemplo.com>" não é um endereço de e-mail e ficou de fora da lista file=/etc/dwnvr/dwnvr.yaml
 ```
 
-`dwnvr.yaml` is only read when dwnvr starts: the new list applies after
-restarting it.
+`dwnvr.yaml` is only read when dwnvr starts: a list changed there applies after
+restarting it. Changed on the [Settings screen](#the-settings-screen), it applies
+on the next alert, and an address that isn't valid is refused on the spot.
 
 To check, the **Para onde vai** (Where it goes) block, at the end of the
 camera's Alerta tab, says whether the alert goes out by e-mail and to whom, or,
-if it doesn't, what is missing in `dwnvr.yaml`. There is no alert test: the
+if it doesn't, what is missing. There is no alert test: the
 **Testar o e-mail** of the Este servidor card checks the `smtp` section. After
 some camera turns the alert on:
 
@@ -576,8 +631,9 @@ The screen doesn't follow this key: it opens in the browser's language, or in
 the one each person chose in Minha conta. The log is always in English.
 
 Any other value becomes a warning in the log and in the Diagnóstico, and `pt-BR`
-applies: dwnvr still starts. `dwnvr.yaml` is only read when dwnvr starts: the
-new language applies after restarting it.
+applies: dwnvr still starts. `dwnvr.yaml` is only read when dwnvr starts: a
+language changed there applies after restarting it, and on the
+[Settings screen](#the-settings-screen), on the next e-mail.
 
 ## The dwnvr address
 
@@ -602,7 +658,8 @@ at the end works for dwnvr behind a proxy on a subpath
 (`https://exemplo.com/dwnvr`), and a trailing `/` is ignored. Anything that
 isn't an `http://` or `https://` address, or has `?`, `#` or a username and
 password, becomes a warning in the log and in the Diagnóstico, and counts as
-not written: dwnvr still starts.
+not written: dwnvr still starts. The [Settings screen](#the-settings-screen)
+refuses it on the spot, and offers the address it is open at.
 
 ```text
 level=WARN msg="value out of range in the configuration; the default applies until it is fixed" file=/etc/dwnvr/dwnvr.yaml problem="server.publicUrl \"dwnvr.exemplo.ts.net\" not accepted: use dwnvr's address, like https://dwnvr.example.ts.net" using="none: the alert e-mail goes out without the button"

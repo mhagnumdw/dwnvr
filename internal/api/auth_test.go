@@ -25,10 +25,10 @@ import (
 // given people in users.json.
 func withAuth(t *testing.T, s *Server, people ...users.User) {
 	t.Helper()
-	s.cfg.Server.Username, s.cfg.Server.Password = "admin", "senha"
+	s.cfg().Server.Username, s.cfg().Server.Password = "admin", "senha"
 	// Reopened with the owner, as at boot: it is the owner that the registry
 	// refuses to create.
-	cad, _, err := users.Open(s.cfg.UsersPath(), "admin")
+	cad, _, err := users.Open(s.cfg().UsersPath(), "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestSessionToken(t *testing.T) {
 	}
 
 	// A signature from another secret must not be valid.
-	other := &Server{cfg: s.cfg, users: s.users, sessionSecret: []byte("outro-segredo-de-32-bytes!!!!!!!")}
+	other := &Server{live: s.live, users: s.users, sessionSecret: []byte("outro-segredo-de-32-bytes!!!!!!!")}
 	if accepts(s, other.signToken(owner, time.Now().Add(time.Hour).Unix())) {
 		t.Error("token signed with another secret was accepted")
 	}
@@ -125,7 +125,7 @@ func TestSessionDropsOnlyThePerson(t *testing.T) {
 		{"maria removed", func(s *Server) {
 			change(s, func(a *users.FileData) { a.Users = a.Users[1:] })
 		}, "maria", []string{"admin", "joao"}},
-		{"owner's new password", func(s *Server) { s.cfg.Server.Password += "-nova" }, "admin", []string{"maria", "joao"}},
+		{"owner's new password", func(s *Server) { s.cfg().Server.Password += "-nova" }, "admin", []string{"maria", "joao"}},
 	} {
 		s, _ := testServer(t)
 		withAuth(t, s, maria, joao)
@@ -165,7 +165,7 @@ func TestChangingOwnerCredentialDropsTheirSessions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return New(cfg, nil, nil, nil, nil, cad, accesses, nil, secret, log)
+		return New(config.NewLive(cfg), nil, nil, nil, nil, cad, accesses, nil, secret, log)
 	}
 	before := start("admin", "senha")
 	owner, _ := before.who("admin")
@@ -235,7 +235,7 @@ func TestRolePerRoute(t *testing.T) {
 
 	soAdmin := []string{
 		"POST /api/cameras", "DELETE /api/cameras?id=cam_test", "GET /api/streams/probe?src=x",
-		"POST /api/go2rtc/restart", "GET /api/health", "POST /api/reconnects/reset",
+		"POST /api/go2rtc/restart", "GET /api/settings", "POST /api/settings", "GET /api/health", "POST /api/reconnects/reset",
 		"GET /api/health/server", "DELETE /api/rec?cam=cam_test",
 		"GET /api/users", "POST /api/users", "POST /api/users/link",
 		"DELETE /api/users?username=maria", "DELETE /api/users/avatar?username=maria",
@@ -433,7 +433,7 @@ func TestLoginByEmail(t *testing.T) {
 
 	// The owner's username may have "@" in dwnvr.yaml, and they still get in,
 	// even if someone in the registry has the same text as e-mail.
-	s.cfg.Server.Username = "admin@casa"
+	s.cfg().Server.Username = "admin@casa"
 	if err := s.users.Update(func(a *users.FileData) error {
 		a.Users[0].Email = "Admin@Casa"
 		return nil
@@ -470,13 +470,13 @@ func TestRegistryWithProblemBecomesWarning(t *testing.T) {
 		t.Errorf("users in health with no problem at all: %v", resp["users"])
 	}
 
-	if err := os.WriteFile(s.cfg.UsersPath(), []byte(`{"owner":{},"users":[
+	if err := os.WriteFile(s.cfg().UsersPath(), []byte(`{"owner":{},"users":[
 		{"username":"maria","name":"Maria","role":"viewer","email":"casa@exemplo.com"},
 		{"username":"ana","name":"Ana","role":"viewer","email":"casa@exemplo.com"}
 	]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cad, _, err := users.Open(s.cfg.UsersPath(), "admin")
+	cad, _, err := users.Open(s.cfg().UsersPath(), "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,10 +488,10 @@ func TestRegistryWithProblemBecomesWarning(t *testing.T) {
 		t.Errorf("users %v", resp["users"])
 	}
 
-	if err := os.WriteFile(s.cfg.UsersPath(), []byte(`{"users":`), 0o600); err != nil {
+	if err := os.WriteFile(s.cfg().UsersPath(), []byte(`{"users":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s.users, _, _ = users.Open(s.cfg.UsersPath(), "admin")
+	s.users, _, _ = users.Open(s.cfg().UsersPath(), "admin")
 	_, resp = requestAs(t, s, "admin", http.MethodGet, "/api/health", nil)
 	usersInfo, _ = resp["users"].(map[string]any)
 	if errText, _ := usersInfo["error"].(string); !strings.Contains(errText, "unreadable") {
@@ -566,7 +566,7 @@ func TestLoginOverTheLimit(t *testing.T) {
 	var log strings.Builder
 	s.log = slog.New(slog.NewTextHandler(&log, nil))
 	withAuth(t, s)
-	s.loginLimit, s.proxies = loginLimiter(s.cfg.Server)
+	s.loginLimit, s.proxies = loginLimiter(s.cfg().Server)
 	h := logRequests(s.log, http.HandlerFunc(s.handleLogin))
 
 	doLogin := func(password, from string) *httptest.ResponseRecorder {

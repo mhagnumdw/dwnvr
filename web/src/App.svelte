@@ -85,6 +85,15 @@
       load: () => import('./routes/Account.svelte'),
       noTab: true,
     },
+    // No tab either: the icon in the header leads there. It isn't in the avatar
+    // menu because without login there is no avatar.
+    {
+      id: 'settings',
+      label: t.screens.settings,
+      load: () => import('./routes/Settings.svelte'),
+      adminOnly: true,
+      noTab: true,
+    },
   ];
 
   const canSee = (r: Route) =>
@@ -359,6 +368,20 @@
             {#if copiedScreen}<span class="copied" role="status">{copiedScreen}</span>{/if}
           </div>
         {/if}
+        {#if isAdmin()}
+          <a
+            class="icon-btn"
+            class:active={route.id === 'settings'}
+            href="#settings"
+            title={t.screens.settings}
+            aria-label={t.screens.settings}
+            onclick={(e) => {
+              navigate(e, 'settings');
+            }}
+          >
+            <Icon name="sliders" size={21} />
+          </a>
+        {/if}
         <!-- Disappears without notice: an unlit bell always in view would teach
            people not to look at it. The bubble color is the worst notice's
            color. -->
@@ -598,7 +621,8 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 12px;
+    /* Tighter on a narrow phone, where all of them at once would not fit. */
+    gap: clamp(4px, 2vw, 12px);
   }
 
   /* A pill and not a dot: with no hover on the phone, a lone dot does not say
@@ -650,8 +674,8 @@
     }
   }
 
-  /* The share button has the bell's size and stroke, but does not draw
-     attention: it takes the muted text color. */
+  /* The share and settings buttons have the bell's size and stroke, but do not
+     draw attention: they take the muted text color. */
   .share {
     position: relative;
   }
@@ -667,6 +691,11 @@
     border-radius: 999px;
     background: none;
     color: var(--dim);
+  }
+
+  .icon-btn.active {
+    background: var(--panel-2);
+    color: var(--accent);
   }
 
   @media (hover: hover) {

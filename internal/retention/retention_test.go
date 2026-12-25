@@ -31,7 +31,7 @@ func newManager(t *testing.T, minFreeMB int64, cams *[]config.Camera) (*Manager,
 	t.Helper()
 	st := store.New(t.TempDir())
 	cfg := &config.Config{Storage: config.Storage{MinFreeMB: minFreeMB}}
-	m := New(cfg, st, func() []config.Camera { return *cams }, slog.New(slog.DiscardHandler))
+	m := New(config.NewLive(cfg), st, func() []config.Camera { return *cams }, slog.New(slog.DiscardHandler))
 	m.now = func() time.Time { return fixedNow }
 	m.free = func(string) (int64, error) {
 		t.Fatal("this test shouldn't query the disk")
