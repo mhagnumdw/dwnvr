@@ -1,7 +1,7 @@
 package api
 
 import (
-	"fmt"
+	"cmp"
 	"net/http"
 	"net/url"
 	"strings"
@@ -10,6 +10,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/alert"
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/email"
+	"github.com/mhagnumdw/dwnvr/internal/language"
 	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
@@ -52,18 +53,14 @@ func linkToken(link string) (string, bool) {
 	return q.Get("token"), true
 }
 
-// inviteMessage is the email with the link to set the password.
-func inviteMessage(u users.User, to, link string) email.Message {
-	minutes := int(users.InviteValidity.Minutes())
+// inviteMessage is the email with the link to set the password, in the language
+// the person chose, or in the installation's while they haven't.
+func inviteMessage(u users.User, to, link, installation string) email.Message {
+	t := emailTexts.In(cmp.Or(language.OrEmpty(u.Language), installation))
 	return email.Message{
 		To:      []string{to},
-		Subject: "Defina sua senha no dwnvr",
-		Text: fmt.Sprintf("Olá, %s.\n\n"+
-			"Abra o link abaixo para definir a sua senha no dwnvr. Ele vale %d minutos e funciona uma vez só.\n\n"+
-			"%s\n\n"+
-			"Seu usuário para entrar: %s\n\n"+
-			"Se o link vencer, peça outro a quem administra o dwnvr.\n",
-			u.Name, minutes, link, u.Username),
+		Subject: t.inviteSubject,
+		Text:    t.inviteBody(u.Name, u.Username, link, int(users.InviteValidity.Minutes())),
 	}
 }
 
@@ -84,12 +81,8 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, users.MsgEmailInvalid.New())
 		return
 	}
-	m := email.Message{
-		To:      []string{to},
-		Subject: "Teste do dwnvr",
-		Text: "Este é um e-mail de teste do dwnvr, mandado pela tela Diagnóstico.\n\n" +
-			"Se ele chegou, o envio de e-mail está funcionando.\n",
-	}
+	t := emailTexts.In(s.cfg.Language)
+	m := email.Message{To: []string{to}, Subject: t.testSubject, Text: t.testBody}
 	if err := s.sending.Send(r.Context(), m); err != nil {
 		s.log.Warn("the test email did not go", "by", personOf(r).Username, "err", err)
 		writeError(w, http.StatusBadGateway, msgEmailDidNotGo.With(message.Params{"reason": message.From(err)}))

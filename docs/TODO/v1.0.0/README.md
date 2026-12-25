@@ -77,9 +77,9 @@ próxima, em andamento ou concluída, com a data.
   - [x] O mecanismo e os dois catálogos: PR #108, em 04/12/2026
   - [x] As telas: o login e a moldura no PR #108; Ao vivo, Gravações e Detecções no PR #109; Câmeras, com áreas e alertas, no PR #110; Usuários, Diagnóstico, Minha conta e Convite no PR #114, em 24/12/2026
   - [x] As mensagens do servidor: PR #115, em 24/12/2026
-  - [ ] Os e-mails
+  - [x] Os e-mails, com a chave `language` no `dwnvr.yaml`: PR #117, em 24/12/2026
   - [ ] Datas, números e plural: o mecanismo no PR #108; segue tela a tela
-  - [ ] A escolha do idioma
+  - [x] A escolha do idioma: PR #116, em 24/12/2026
 - [ ] **Etapa 6 - tela de configuração global**: não começou ([configuracao-global.md](configuracao-global.md))
   - [ ] Revisar o estudo de 07/10 com o que mudou
   - [ ] O arquivo da tela e a precedência sobre o `dwnvr.yaml`

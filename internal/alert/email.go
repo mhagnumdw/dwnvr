@@ -27,6 +27,9 @@ type Email struct {
 	// publicURL is server.publicUrl, the base of the link to the recording;
 	// empty, the e-mail goes out without the button.
 	publicURL string
+	// language is the installation's: the message is a single one for the whole
+	// list, and an address in it doesn't have to be a person's.
+	language string
 }
 
 // NewEmail builds the notifier with the smtp section on and at least one
@@ -40,7 +43,8 @@ func NewEmail(cfg *config.Config) (Notifier, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Email{sender: smtp, to: cfg.Alerts.Email.To, publicURL: cfg.Server.PublicURL}, nil
+	return &Email{sender: smtp, to: cfg.Alerts.Email.To, publicURL: cfg.Server.PublicURL,
+		language: cfg.Language}, nil
 }
 
 // NotifierEmail is the e-mail notifier's name, in Notifiers and in its state.
@@ -66,22 +70,12 @@ func MissingForEmail(cfg *config.Config) []string {
 // Send builds the alert message and hands it to the server, within the ctx
 // deadline and email.SendTimeout, whichever comes first.
 func (e *Email) Send(ctx context.Context, a Alert) error {
-	m, err := alertMessage(a, e.to, e.publicURL)
+	m, err := alertMessage(a, e.to, e.publicURL, e.language)
 	if err != nil {
 		return err
 	}
 	return e.sender.Send(ctx, m)
 }
-
-// familyDisplayNames are the names the message shows, the screen's.
-var familyDisplayNames = map[detect.Family]string{
-	detect.Person:  "Pessoa",
-	detect.Vehicle: "Veículo",
-	detect.Animal:  "Animal",
-}
-
-var weekdays = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira",
-	"quinta-feira", "sexta-feira", "sábado"}
 
 //go:embed email.html
 var alertHTML string
@@ -108,7 +102,11 @@ const (
 // html/template escapes it: the camera name and the area names come from the
 // user.
 type alertBody struct {
-	Subject, Preview, Title, Subtitle, Footer, Camera string
+	Language                                          string
+	Subject, Preview, Header, Title, Subtitle, Footer string
+	// Button is the text of Link; NoLinkBefore and NoLinkAfter go around
+	// "server.publicUrl", in its place without the link.
+	Button, NoLinkBefore, NoLinkAfter string
 	// Padding only repeats an invisible character after the preview, so the
 	// mail reader doesn't fill in the preview with the start of the body.
 	Padding []struct{}
@@ -124,75 +122,81 @@ type emailObject struct {
 	Color              template.CSS
 }
 
-// alertMessage writes an alert's e-mail, in HTML and in text. The subject
-// says what matters at a glance, like "[Alerta] Garagem(Portão): pessoa e
-// veículo às 14:32", with the areas some object fell in between parentheses,
-// without them when the alert applies to the whole image, and the families in
-// priority order, which is the objects' (the Recorder sorts them). The body
-// carries the dwnvr logo at the top, the frame, the day, each object and the
-// areas it fell in, and the button that opens the recording at the instant,
-// when server.publicUrl says dwnvr's address.
-func alertMessage(a Alert, to []string, publicURL string) (email.Message, error) {
+// alertMessage writes an alert's e-mail, in HTML and in text, in the language
+// given (see alertTexts). The subject says what matters at a glance, like
+// "[Alert] Garage(Gate): person and vehicle at 14:32", with the areas some
+// object fell in between parentheses, without them when the alert applies to
+// the whole image, and the families in priority order, which is the objects'
+// (the Recorder sorts them). The body carries the dwnvr logo at the top, the
+// frame, the day, each object and the areas it fell in, and the button that
+// opens the recording at the instant, when server.publicUrl says dwnvr's
+// address.
+func alertMessage(a Alert, to []string, publicURL, lang string) (email.Message, error) {
+	t := alertTexts.In(lang)
 	// The time is the server's, the same as the recordings' day and the alert
 	// schedules.
 	onset := time.UnixMilli(a.AtMs).In(time.Local)
-	when := fmt.Sprintf("%s, %s às %s", weekdays[onset.Weekday()],
-		onset.Format("02/01/2006"), onset.Format("15:04:05"))
-	families := familyNames(a.Objects)
-	title := capitalize(joinNames(families))
+	clock := onset.Format("15:04:05")
+	whenWith := func(space string) string {
+		return t.when(t.weekdays[onset.Weekday()], onset.Format(t.dateLayout), clock, space)
+	}
+	when := whenWith(" ")
+	families := t.join(t.familyNames(a.Objects))
 	areas := areasOf(a)
 	whereInSubject := a.CameraName
 	if len(areas) > 0 {
-		whereInSubject += "(" + joinNames(areas) + ")"
+		whereInSubject += "(" + t.join(areas) + ")"
 	}
 
 	c := alertBody{
 		// The subject is a single line, since sending rejects a subject with a
 		// line break: one that comes in a name written by hand in cameras.json
 		// becomes a space.
-		Subject: oneLine(fmt.Sprintf("[Alerta] %s: %s às %s", whereInSubject, joinNames(families),
-			onset.Format("15:04"))),
-		Title: title,
+		Subject:  oneLine(t.subject(whereInSubject, families, onset.Format("15:04"))),
+		Language: t.language,
+		Header:   t.header(a.CameraName),
+		Title:    capitalize(families),
 		// In the HTML the date and the time don't split across a phone's line break.
-		Subtitle: fmt.Sprintf("Câmera %s · %s", a.CameraName,
-			strings.Replace(when, " às ", "\u00a0às\u00a0", 1)),
-		Footer:  "Alerta da câmera " + a.CameraName,
-		Preview: when,
-		Camera:  a.CameraName,
-		Logo:    logoID,
+		Subtitle:     t.camera(a.CameraName) + " · " + whenWith("\u00a0"),
+		Footer:       t.footer(a.CameraName),
+		Preview:      when,
+		Button:       t.button,
+		NoLinkBefore: t.noLinkBefore,
+		NoLinkAfter:  t.noLinkAfter,
+		Logo:         logoID,
 	}
 	if len(areas) > 0 {
-		c.Preview = fmt.Sprintf("%s %s · %s", plural(len(areas), "Na área", "Nas áreas"), joinNames(areas), when)
+		c.Preview = capitalize(t.inAreas(len(areas), t.join(areas))) + " · " + when
 	}
 	c.Padding = make([]struct{}, 90)
 
-	var t strings.Builder
-	fmt.Fprintf(&t, "%s na câmera %s, %s.\n\n", title, a.CameraName, when)
+	var b strings.Builder
+	b.WriteString(capitalize(t.firstLine(families, a.CameraName, when)) + "\n\n")
 	for _, o := range a.Objects {
-		fmt.Fprintf(&t, "- %s %s", familyName(o.Family), score(o.Score))
-		where := "imagem inteira"
+		name, score := capitalize(t.familyName(o.Family)), t.score(o.Score)
+		fmt.Fprintf(&b, "- %s %s", name, score)
+		where := t.wholeImage
 		if len(o.Areas) > 0 {
-			fmt.Fprintf(&t, ", %s %s", plural(len(o.Areas), "na área", "nas áreas"), joinNames(o.Areas))
-			where = plural(len(o.Areas), "área ", "áreas ") + joinNames(o.Areas)
+			b.WriteString(", " + t.inAreas(len(o.Areas), t.join(o.Areas)))
+			where = t.areas(len(o.Areas), t.join(o.Areas))
 		}
-		t.WriteString("\n")
-		c.Objects = append(c.Objects, emailObject{Name: familyName(o.Family), Score: score(o.Score),
+		b.WriteString("\n")
+		c.Objects = append(c.Objects, emailObject{Name: name, Score: score,
 			Where: where, Color: template.CSS(hexColor(familyColor(o.Family)))})
 	}
 	if publicURL != "" {
 		link := recordingLink(publicURL, a.Camera, onset)
 		c.Link = template.URL(link)
-		fmt.Fprintf(&t, "\nVer na gravação:\n%s\n", link)
+		fmt.Fprintf(&b, "\n%s:\n%s\n", t.button, link)
 	} else {
-		t.WriteString("\nVeja mais detalhes na tela de Gravações. Para aparecer aqui o link que leva " +
-			"direto a este momento, peça ao administrador que defina server.publicUrl.\n")
+		b.WriteString("\n" + t.noLinkText + "\n")
 	}
 
-	m := email.Message{To: to, Subject: c.Subject, Text: t.String(),
+	m := email.Message{To: to, Subject: c.Subject, Text: b.String(),
 		Attachments: []email.Attachment{{Name: "dwnvr.png", Type: "image/png", Data: logoPNG, InlineID: logoID}}}
 	if len(a.Frame) > 0 {
 		c.Image = frameID
-		c.ImageAlt = fmt.Sprintf("Quadro da câmera %s às %s", a.CameraName, onset.Format("15:04:05"))
+		c.ImageAlt = t.frame(a.CameraName, clock)
 		m.Attachments = append(m.Attachments, email.Attachment{
 			Name:     fmt.Sprintf("%s-%s.jpg", a.Camera, onset.Format("2006-01-02-150405")),
 			Type:     "image/jpeg",
@@ -222,12 +226,12 @@ func recordingLink(publicURL, camera string, at time.Time) string {
 		at.Format("2006-01-02"), at.Format("15:04:05"))
 }
 
-// familyNames are the names of the objects' families, in lowercase,
-// without repeats, in the order they appear.
-func familyNames(objects []Object) []string {
+// familyNames are the names of the objects' families, without repeats, in the
+// order they appear.
+func (t texts) familyNames(objects []Object) []string {
 	var names []string
 	for _, o := range objects {
-		n := strings.ToLower(familyName(o.Family))
+		n := t.familyName(o.Family)
 		if !slices.Contains(names, n) {
 			names = append(names, n)
 		}
@@ -251,16 +255,17 @@ func familyColor(f string) color.RGBA {
 
 func hexColor(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
 
-func familyName(f string) string {
-	if n, ok := familyDisplayNames[detect.Family(f)]; ok {
+func (t texts) familyName(f string) string {
+	if n, ok := t.families[detect.Family(f)]; ok {
 		return n
 	}
 	return f
 }
 
-// score writes the confidence as the screen does: "0,87".
-func score(s float64) string {
-	return strings.Replace(strconv.FormatFloat(s, 'f', 2, 64), ".", ",", 1)
+// score writes the confidence as the screen does: "0,87", or "0.87" in
+// English.
+func (t texts) score(s float64) string {
+	return strings.Replace(strconv.FormatFloat(s, 'f', 2, 64), ".", t.decimal, 1)
 }
 
 func plural(n int, one, many string) string {
@@ -270,11 +275,10 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// joinNames writes "Portão", "Portão e Calçada" or "Portão, Calçada e
-// Garagem".
-func joinNames(names []string) string {
+// join writes "Gate", "Gate and Sidewalk" or "Gate, Sidewalk and Garage".
+func (t texts) join(names []string) string {
 	if len(names) == 1 {
 		return names[0]
 	}
-	return strings.Join(names[:len(names)-1], ", ") + " e " + names[len(names)-1]
+	return strings.Join(names[:len(names)-1], ", ") + " " + t.and + " " + names[len(names)-1]
 }

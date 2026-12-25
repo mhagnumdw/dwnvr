@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mhagnumdw/dwnvr/internal/language"
 	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
@@ -43,7 +44,7 @@ type person struct {
 	Owner bool `json:"owner"`
 	// Avatar is the photo id (see GET /api/avatar), or empty.
 	Avatar string `json:"avatar,omitempty"`
-	// Language is the one they chose (see users.Languages), or empty: the
+	// Language is the one they chose (see language.Known), or empty: the
 	// screen follows the browser's.
 	Language string `json:"language,omitempty"`
 
@@ -68,7 +69,7 @@ func (s *Server) who(username string) (person, bool) {
 			name = username
 		}
 		return person{Username: username, Name: name, Role: users.RoleAdmin, Owner: true,
-			Avatar: owner.Avatar, Language: users.KnownLanguage(owner.Language),
+			Avatar: owner.Avatar, Language: language.OrEmpty(owner.Language),
 			credential: s.cfg.Server.Password}, true
 	}
 	u, ok := s.users.Find(username)
@@ -76,7 +77,7 @@ func (s *Server) who(username string) (person, bool) {
 		return person{}, false
 	}
 	return person{Username: u.Username, Name: u.Name, Role: u.Role, Avatar: u.Avatar,
-		Language: users.KnownLanguage(u.Language), credential: u.PasswordHash}, true
+		Language: language.OrEmpty(u.Language), credential: u.PasswordHash}, true
 }
 
 // whoLogsIn finds the person by what they typed at login: the username or, with

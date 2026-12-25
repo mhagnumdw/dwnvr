@@ -20,7 +20,7 @@ import type { Catalog } from './pt-BR.ts';
 
 export type Language = 'pt-BR' | 'en-US';
 
-// The server accepts the same ones (`users.Languages`).
+// The server accepts the same ones (`language.Known`).
 export const LANGUAGES: readonly Language[] = ['pt-BR', 'en-US'];
 
 // Each one in its own language, whatever the screen's: whoever landed on a

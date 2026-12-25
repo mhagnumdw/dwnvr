@@ -612,7 +612,10 @@ passo a passo do Gmail, em
 [`docs/configuration.md`](docs/configuration.md#e-mail). A lista
 `alerts.email.to`, também opcional, diz quem recebe o alerta de detecção
 por e-mail (ver
-[`docs/configuration.md`](docs/configuration.md#e-mail-alerts)).
+[`docs/configuration.md`](docs/configuration.md#e-mail-alerts)). Os e-mails
+saem em português; `language: en-US` os passa para o inglês. O link de definir
+a senha segue o idioma que a pessoa escolheu na Minha conta, se escolheu (ver
+[`docs/configuration.md`](docs/configuration.md#the-language-of-the-e-mails)).
 
 ## Documentação
 
@@ -689,6 +692,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   │   ├── diagnostics_server.go   a máquina que grava, para o Diagnóstico: temperatura, memória, storage, go2rtc, detector
 │   │   ├── diagnostics_process.go  o próprio dwnvr, para o Diagnóstico: CPU, memória, arquivos abertos, UID
 │   │   ├── messages.go     o que a API diz à tela, com o código de cada mensagem
+│   │   ├── texts.go        os textos dos e-mails de convite e de teste, em cada idioma
 │   │   ├── web.go          serve a SPA embutida
 │   │   └── dist/           build da interface, versionado (ver web/README.md)
 │   ├── alert/              quando a detecção vira alerta, o registro e o contrato dos meios de envio
@@ -706,6 +710,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   │   ├── sps.go          resolução real a partir do SPS de H264/H265
 │   │   └── fixinit.go      troca os parameter sets do init pelos que vêm no stream
 │   ├── go2rtc/             cliente da API do go2rtc e do stream fMP4
+│   ├── language/           os idiomas que o dwnvr tem, e o mecanismo dos textos escritos em cada um
 │   ├── logbuf/             guarda em memória os últimos avisos e erros do log, para o Diagnóstico
 │   ├── message/            o que o servidor diz à tela: um código, os parâmetros e o texto em inglês
 │   ├── ratelimit/          o limite de requisições por cliente (GCRA), que o login usa

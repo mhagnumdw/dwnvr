@@ -323,9 +323,11 @@ it, for the e-mail reader that doesn't show HTML. The subject says the camera,
 the areas some object fell in, in parentheses, the families and the onset time,
 like "[Alerta] Garagem(Portão): pessoa e veículo às 14:32" ("[Alert] Garage
 (Gate): person and vehicle at 14:32"); without an area, when the alert applies
-to the whole image, it goes out without the parentheses. The body has the
-dwnvr mark at the top, the inferred frame, when there is one, the day, each
-object, with its confidence, and the areas it fell in. The frame goes inside
+to the whole image, it goes out without the parentheses. The language is the
+installation's (see
+[`configuration.md`](configuration.md#the-language-of-the-e-mails)). The body
+has the dwnvr mark at the top, the inferred frame, when there is one, the day,
+each object, with its confidence, and the areas it fell in. The frame goes inside
 the body, as a JPEG, with the box of each object that alerted, in the family's
 color, and the dashed outline of the alert's areas, as Detecções shows with the
 "só alertas" filter. It is drawn once per alert, in the send goroutine, and

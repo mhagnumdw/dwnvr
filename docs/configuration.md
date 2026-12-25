@@ -10,6 +10,9 @@ and disk.
 - [Audio](#audio)
 - [Login attempt limit](#login-attempt-limit)
 - [E-mail](#e-mail)
+- [E-mail alerts](#e-mail-alerts)
+- [The language of the e-mails](#the-language-of-the-e-mails)
+- [The dwnvr address](#the-dwnvr-address)
 
 ## The two files
 
@@ -546,6 +549,35 @@ some camera turns the alert on:
   [The alert](detection.md#the-alert));
 - **the send numbers** (sent, failures and the last result) are in the group
   **Alertas por e-mail** (E-mail alerts) of the Este servidor card.
+
+## The language of the e-mails
+
+```yaml
+language: en-US
+```
+
+The language of the installation, at the root of `dwnvr.yaml`, outside any
+section. It decides the language of what dwnvr sends by e-mail:
+
+| E-mail | Language |
+| --- | --- |
+| the detection alert | the installation's: it is a single message for the whole list |
+| the test, from the Diagnóstico | the installation's |
+| the set-password link | the one the person chose in **Minha conta** (My account); the installation's, while they haven't chosen |
+
+| Field | What it is | Without writing |
+| --- | --- | --- |
+| `language` | `pt-BR` or `en-US` | `pt-BR` |
+
+In en-US the date comes month first (`10/27/2026`), and the clock is 24-hour in
+both. The names of cameras and areas go out as they were typed.
+
+The screen doesn't follow this key: it opens in the browser's language, or in
+the one each person chose in Minha conta. The log is always in English.
+
+Any other value becomes a warning in the log and in the Diagnóstico, and `pt-BR`
+applies: dwnvr still starts. `dwnvr.yaml` is only read when dwnvr starts: the
+new language applies after restarting it.
 
 ## The dwnvr address
 

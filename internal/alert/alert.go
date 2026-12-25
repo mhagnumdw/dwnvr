@@ -6,7 +6,7 @@
 // up the object detector's queue: the rule and the record are in-memory math,
 // and sending, which may wait on a mail server, runs on its own goroutine.
 //
-// The texts of the alert e-mail are in pt-BR until i18n.
+// The texts of the alert e-mail are in texts.go, one set per language.
 package alert
 
 import (

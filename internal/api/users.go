@@ -309,7 +309,7 @@ func (s *Server) handleSendLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msgPersonNoEmail.With(message.Params{"name": u.Name}))
 		return
 	}
-	if err := s.sending.Send(r.Context(), inviteMessage(u, to, req.Link)); err != nil {
+	if err := s.sending.Send(r.Context(), inviteMessage(u, to, req.Link, s.cfg.Language)); err != nil {
 		s.log.Warn("the link did not go by email", "user", u.Username, "by", personOf(r).Username, "err", err)
 		writeError(w, http.StatusBadGateway, msgEmailDidNotGo.With(message.Params{"reason": message.From(err)}))
 		return
