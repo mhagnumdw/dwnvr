@@ -86,6 +86,17 @@ export class ApiError extends Error {
   }
 }
 
+// DeletesRecordings is the refusal of a change in the Settings screen that
+// deletes recordings: the same change goes through with the confirmation.
+export class DeletesRecordings extends ApiError {
+  readonly loss: CameraLoss[];
+
+  constructor(message: string, loss: CameraLoss[]) {
+    super(message, 409);
+    this.loss = loss;
+  }
+}
+
 // TooManyAttempts is the login 429: the address went over the attempts limit,
 // and the next one only gets through in `seconds` (the Retry-After).
 export class TooManyAttempts extends ApiError {
@@ -216,6 +227,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ token, password }),
     }),
+
+  // The options of the whole installation, admin only. Null in a change goes
+  // back to dwnvr.yaml.
+  settings: () => request<Settings>('settings'),
+  saveSettings: async (changes: SettingChanges, confirmDelete: boolean) => {
+    const res = await fetch('api/settings', {
+      method: 'POST',
+      body: JSON.stringify({ changes, confirmDelete }),
+    });
+    if (res.status === 409) {
+      const body = (await res.clone().json()) as ServerMessage & { loss?: CameraLoss[] };
+      if (body.loss) throw new DeletesRecordings(serverText(body), body.loss);
+    }
+    await check(res);
+    return (await res.json()) as Settings;
+  },
 
   cameras: () => request<CamerasResponse>('cameras'),
   // Returns the camera as it ended up, with the ids of the new areas.
@@ -458,6 +485,49 @@ export interface AvatarRule {
   sidePx: number;
   maxBytes: number;
   quality: number;
+}
+
+// --- settings
+
+// The options the Settings screen changes, by the name they have in dwnvr.yaml:
+// the `settings` of internal/config/settings.go.
+export interface SettingValues {
+  language: Language;
+  'server.publicUrl': string;
+  'storage.minFreeMB': number;
+  'defaults.maxDays': number;
+  'defaults.detect': boolean;
+  'defaults.detectSensitivity': number;
+  'alerts.email.to': string[];
+}
+export type SettingName = keyof SettingValues;
+export type SettingChanges = { [K in SettingName]?: SettingValues[K] | null };
+
+// `screen` is a value chosen in the Settings screen; `fallback` is then what
+// applies without it.
+export interface SettingInfo<T> {
+  value: T;
+  source: 'screen' | 'file' | 'default';
+  fallback?: { value: T; source: 'file' | 'default' };
+  range?: Bounds;
+}
+
+export interface Settings {
+  settings: { [K in SettingName]: SettingInfo<SettingValues[K]> };
+  // The cameras with their own value, which don't follow the option.
+  ownDetection: Partial<Record<SettingName, string[]>>;
+  disk?: { freeBytes: number; totalBytes: number };
+  // Whether e-mail is on.
+  smtp: boolean;
+  // settings.json unreadable: nothing saves until it is fixed.
+  problem?: ServerMessage;
+}
+
+export interface CameraLoss {
+  id: string;
+  name: string;
+  days: number;
+  bytes: number;
 }
 
 // --- cameras

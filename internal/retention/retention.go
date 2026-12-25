@@ -37,7 +37,7 @@ import (
 const Interval = time.Minute
 
 type Manager struct {
-	cfg   *config.Config
+	live  *config.Live
 	store *store.Store
 	log   *slog.Logger
 
@@ -59,17 +59,17 @@ type Manager struct {
 	belowSince time.Time
 }
 
-func New(cfg *config.Config, st *store.Store, cameras func() []config.Camera, log *slog.Logger) *Manager {
-	return &Manager{cfg: cfg, store: st, cameras: cameras, log: log,
+func New(live *config.Live, st *store.Store, cameras func() []config.Camera, log *slog.Logger) *Manager {
+	return &Manager{live: live, store: st, cameras: cameras, log: log,
 		now: time.Now, free: FreeBytes}
 }
 
-// resolved returns the current configuration with the defaults already applied.
-func (m *Manager) resolved() []config.Camera {
+// resolved returns the cameras with the defaults of cfg already applied.
+func (m *Manager) resolved(cfg *config.Config) []config.Camera {
 	cams := m.cameras()
 	out := make([]config.Camera, 0, len(cams))
 	for _, c := range cams {
-		out = append(out, m.cfg.Resolve(c))
+		out = append(out, cfg.Resolve(c))
 	}
 	return out
 }
@@ -98,7 +98,10 @@ func (m *Manager) Run(ctx context.Context) {
 
 // Enforce runs a full pass of the three limits.
 func (m *Manager) Enforce() error {
-	for _, cam := range m.resolved() {
+	// The Settings screen may swap the configuration in the middle of a pass:
+	// this one goes on with what it started with.
+	cfg := m.live.Get()
+	for _, cam := range m.resolved(cfg) {
 		if err := m.enforceQuota(cam); err != nil {
 			return err
 		}
@@ -106,7 +109,7 @@ func (m *Manager) Enforce() error {
 			return err
 		}
 	}
-	return m.enforceFreeSpace()
+	return m.enforceFreeSpace(cfg)
 }
 
 func (m *Manager) enforceQuota(cam config.Camera) error {
@@ -142,7 +145,7 @@ func (m *Manager) enforceMaxDays(cam config.Camera) error {
 		return nil
 	}
 	idx := m.store.Camera(cam.ID)
-	cutoff := m.now().AddDate(0, 0, -cam.MaxDays).Format(store.DayLayout)
+	cutoff := cutoff(m.now(), cam.MaxDays)
 
 	for _, d := range idx.Days() {
 		if d.Day >= cutoff {
@@ -156,6 +159,11 @@ func (m *Manager) enforceMaxDays(cam config.Camera) error {
 			"cam", cam.ID, "day", d.Day, "freed_mb", freed>>20)
 	}
 	return nil
+}
+
+// cutoff is the first day that maxDays keeps: the ones before it go away.
+func cutoff(now time.Time, maxDays int) string {
+	return now.AddDate(0, 0, -maxDays).Format(store.DayLayout)
 }
 
 // BelowMinimumSince says since when the disk has been below the minimum free
@@ -181,8 +189,8 @@ func (m *Manager) recordDisk(below bool, now time.Time) {
 
 // enforceFreeSpace is the global safety net: it evicts the oldest day of any
 // registered camera until the disk is back at the acceptable minimum.
-func (m *Manager) enforceFreeSpace() error {
-	minFree := m.cfg.Storage.MinFreeMB << 20
+func (m *Manager) enforceFreeSpace(cfg *config.Config) error {
+	minFree := cfg.Storage.MinFreeMB << 20
 	if minFree <= 0 {
 		m.recordDisk(false, m.now())
 		return nil
@@ -213,9 +221,9 @@ func (m *Manager) enforceFreeSpace() error {
 			return nil
 		}
 
-		cam, day, ok := m.oldestDay()
+		cam, day, ok := m.oldestDay(cfg)
 		if !ok {
-			attrs := withOrphans([]any{"free_mb", free >> 20, "min_mb", m.cfg.Storage.MinFreeMB})
+			attrs := withOrphans([]any{"free_mb", free >> 20, "min_mb", cfg.Storage.MinFreeMB})
 			msg := "disk below the minimum free space, but there's nothing left to evict"
 			if orphans > 0 {
 				// The old sentence would be false: there are recordings there, only
@@ -231,7 +239,7 @@ func (m *Manager) enforceFreeSpace() error {
 			return err
 		}
 		m.log.Warn("disk below the minimum free space, evicting the oldest day",
-			withOrphans([]any{"free_mb", free >> 20, "min_mb", m.cfg.Storage.MinFreeMB,
+			withOrphans([]any{"free_mb", free >> 20, "min_mb", cfg.Storage.MinFreeMB,
 				"cam", cam, "day", day, "freed_mb", freed >> 20})...)
 
 		if freed == 0 {
@@ -259,8 +267,8 @@ func (m *Manager) orphanBytes() int64 {
 }
 
 // oldestDay finds the oldest day among the registered cameras.
-func (m *Manager) oldestDay() (cam, day string, ok bool) {
-	for _, c := range m.resolved() {
+func (m *Manager) oldestDay(cfg *config.Config) (cam, day string, ok bool) {
+	for _, c := range m.resolved(cfg) {
 		days := m.store.Camera(c.ID).Days()
 		if len(days) == 0 {
 			continue

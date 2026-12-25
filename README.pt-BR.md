@@ -578,18 +578,22 @@ pessoa, veículo ou animal. Como funciona e quanto custa, em
 
 ## Configuração
 
-Dois arquivos, de propósito:
+Três arquivos, de propósito:
 
 - **`dwnvr.yaml`** - infraestrutura, editado à mão, **nunca reescrito** pela
   aplicação. Veja [`dwnvr.example.yaml`](dwnvr.example.yaml).
 - **`cameras.json`** - a lista de câmeras, gravada pela tela de cadastro.
+- **`settings.json`** - o que o administrador mudou na tela Configuração (por
+  quanto tempo guardar as gravações, a detecção, os e-mails de alerta), que vale
+  por cima do `dwnvr.yaml` sem reiniciar. Veja
+  [`docs/configuration.md`](docs/configuration.md#the-settings-screen).
 
 Estão separados porque têm ciclos de vida diferentes: a infraestrutura é
-editada à mão e quase nunca muda; a lista de câmeras é gravada pela aplicação a
+editada à mão e quase nunca muda; os outros dois são gravados pela aplicação a
 cada clique. Num arquivo só, o dwnvr teria que reescrever, várias vezes por dia,
 um arquivo que alguém pode ter aberto no editor naquele instante - apagando no
-caminho os comentários que essa pessoa escreveu. Do jeito que está, um erro na
-tela de cadastro ou uma queda de energia no meio dela não alcançam a
+caminho os comentários que essa pessoa escreveu. Do jeito que está, um erro
+numa tela ou uma queda de energia no meio dela não alcançam a
 configuração do serviço.
 
 Tudo que é política de gravação é **por câmera**: qual stream do go2rtc usar
@@ -685,6 +689,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   │   ├── account.go      a Minha conta: a própria senha, o nome e a foto, e o serviço das fotos
 │   │   ├── drop.go         fecha o ao vivo e o aviso de sessão de quem é removido ou ganha link novo
 │   │   ├── cameras.go      cadastro de câmeras, cruzado com os streams do go2rtc
+│   │   ├── settings.go     a tela Configuração, e a confirmação do que ela apagaria
 │   │   ├── probe.go        descobre se um stream ocioso entrega áudio, com cache
 │   │   ├── recordings.go   dias, timeline, init, segmentos, thumbnail, HLS, exportação
 │   │   ├── detections.go   as detecções de todas as câmeras, paginadas, e o quadro de cada uma
@@ -698,7 +703,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   ├── alert/              quando a detecção vira alerta, o registro e o contrato dos meios de envio
 │   ├── area/               o polígono sobre a imagem e as regras de "o objeto está dentro?"
 │   ├── buildinfo/          versão, commit e data injetados no build
-│   ├── config/             leitura do dwnvr.yaml (infra) e do cameras.json (câmeras)
+│   ├── config/             leitura do dwnvr.yaml (infra), do cameras.json (câmeras) e do settings.json (o que a tela Configuração mudou), e a configuração em vigor
 │   ├── detect/             a detecção: do tamanho dos quadros à marca de objeto
 │   ├── email/              envia e-mail pelo servidor SMTP da seção smtp, só com a biblioteca padrão
 │   ├── fmp4/               leitor de caixas MP4 - o coração do "sem decodificar"
@@ -715,7 +720,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   ├── message/            o que o servidor diz à tela: um código, os parâmetros e o texto em inglês
 │   ├── ratelimit/          o limite de requisições por cliente (GCRA), que o login usa
 │   ├── recorder/           um recorder por câmera: corta em keyframe e grava
-│   ├── retention/          apaga o mais antigo quando cota, idade ou disco estouram
+│   ├── retention/          apaga o mais antigo quando cota, idade ou disco estouram, e diz antes o que um limite novo apagaria
 │   ├── store/              layout em disco e índice NDJSON
 │   └── users/              o users.json, o papel, o e-mail e o idioma de cada um, o link de convite, a senha em hash (PBKDF2, uma conta por vez), a foto e o último acesso
 ├── dwnvr-detect/           o detector de objetos, opcional, num container à parte (ver dwnvr-detect/README.md)

@@ -1,7 +1,7 @@
 # Tela de configuração global
 
-**Status (25/12/2026): estudo revisto, decisões tomadas e desenho da tela
-escolhido; falta implementar.** O estudo de base é o
+**Status (25/12/2026): decisões tomadas e a tela implementada; faltam o
+formulário de câmera (decisão 5) e o SMTP (decisão 4), cada um no seu PR.** O estudo de base é o
 [TODO_tela-de-configuracao-global.md](../TODO_tela-de-configuracao-global.md),
 de 07/10/2026. Onde os dois divergem, vale a seção
 [As decisões](#as-decisões).
@@ -90,8 +90,8 @@ O resto fica de fora, pelos motivos do estudo.
 - Antes de salvar um `defaults.maxDays` ou um `storage.minFreeMB` que apagaria
   gravação, a tela diz o que sairia (quantos dias, de quantas câmeras) e pede
   confirmação. Quem calcula é o servidor, pelo índice.
-- O `minFreeMB` ganha um teto, em proporção ao tamanho do disco. O número se
-  decide na implementação.
+- O `minFreeMB` ganha um teto na tela: um quarto do disco
+  (`MinFreeDiskShare`). No `dwnvr.yaml` ele continua sem teto.
 
 ### 4. A senha do SMTP
 

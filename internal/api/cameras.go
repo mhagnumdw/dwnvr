@@ -23,7 +23,7 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cam = cam.WithAreaIDs()
-	if m := validateCamera(s.cfg, cam); m != nil {
+	if m := validateCamera(s.cfg(), cam); m != nil {
 		writeError(w, http.StatusBadRequest, m)
 		return
 	}
@@ -54,14 +54,14 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 	found := false
 	for i := range cams {
 		if cams[i].ID == cam.ID {
-			cam = s.cfg.DropNewDefaults(cam, &cams[i])
+			cam = s.cfg().DropNewDefaults(cam, &cams[i])
 			cams[i] = cam
 			found = true
 			break
 		}
 	}
 	if !found {
-		cam = s.cfg.DropNewDefaults(cam, nil)
+		cam = s.cfg().DropNewDefaults(cam, nil)
 		cams = append(cams, cam)
 
 		// A new camera may not be new on disk: one removed without deleting the
@@ -79,13 +79,13 @@ func (s *Server) handleSaveCamera(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := s.cfg.SaveCameras(cams); err != nil {
+	if err := s.cfg().SaveCameras(cams); err != nil {
 		s.fail(w, msgSavingCameras, err)
 		return
 	}
 	s.mgr.Set(cam)
 
-	resolved := s.cfg.Resolve(cam)
+	resolved := s.cfg().Resolve(cam)
 	s.log.Info("camera saved", "cam", cam.ID, "enabled", cam.Enabled, "audio", resolved.Audio,
 		"detect", *resolved.Detect, "detect_method", resolved.DetectMethod,
 		"detect_sensitivity", resolved.DetectSensitivity)
@@ -120,7 +120,7 @@ func (s *Server) handleDeleteCamera(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := s.cfg.SaveCameras(kept); err != nil {
+	if err := s.cfg().SaveCameras(kept); err != nil {
 		s.fail(w, msgSavingCameras, err)
 		return
 	}

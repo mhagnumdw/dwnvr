@@ -86,7 +86,7 @@ func (s *Server) inviteOnScreen(c users.Invite) map[string]any {
 // authentication: without it there is no login, and the people in users.json
 // are ignored.
 func (s *Server) noRegistry(w http.ResponseWriter) bool {
-	if s.cfg.Server.AuthEnabled() {
+	if s.cfg().Server.AuthEnabled() {
 		return false
 	}
 	writeError(w, http.StatusConflict, msgAuthOff.New())
@@ -131,7 +131,7 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 // no button at all.
 func (s *Server) handleUsers(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{
-		"authRequired": s.cfg.Server.AuthEnabled(),
+		"authRequired": s.cfg().Server.AuthEnabled(),
 		"users":        []userOnScreen{},
 		// The form numbers, so the screen does not repeat them by hand.
 		"inviteValidityMs":  users.InviteValidity.Milliseconds(),
@@ -143,11 +143,11 @@ func (s *Server) handleUsers(w http.ResponseWriter, r *http.Request) {
 		// signing in.
 		"emailEnabled": s.sending != nil,
 	}
-	if !s.cfg.Server.AuthEnabled() {
+	if !s.cfg().Server.AuthEnabled() {
 		writeJSON(w, resp)
 		return
 	}
-	owner, _ := s.who(s.cfg.Server.Username)
+	owner, _ := s.who(s.cfg().Server.Username)
 	resp["owner"] = ownerOnScreen{Username: owner.Username, Name: owner.Name, Avatar: owner.Avatar,
 		LastAccessMs: ms(s.accesses.Last(owner.Username))}
 	now := time.Now()
@@ -309,7 +309,7 @@ func (s *Server) handleSendLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msgPersonNoEmail.With(message.Params{"name": u.Name}))
 		return
 	}
-	if err := s.sending.Send(r.Context(), inviteMessage(u, to, req.Link, s.cfg.Language)); err != nil {
+	if err := s.sending.Send(r.Context(), inviteMessage(u, to, req.Link, s.cfg().Language)); err != nil {
 		s.log.Warn("the link did not go by email", "user", u.Username, "by", personOf(r).Username, "err", err)
 		writeError(w, http.StatusBadGateway, msgEmailDidNotGo.With(message.Params{"reason": message.From(err)}))
 		return
@@ -376,7 +376,7 @@ func (s *Server) handleCheckInvite(w http.ResponseWriter, r *http.Request) {
 // validInvite checks the link. Without authentication enabled, no link is
 // valid: there would be no login to use the password set.
 func (s *Server) validInvite(token string) (users.User, error) {
-	if !s.cfg.Server.AuthEnabled() {
+	if !s.cfg().Server.AuthEnabled() {
 		return users.User{}, users.ErrInvalidLink
 	}
 	return s.users.CheckInvite(token)

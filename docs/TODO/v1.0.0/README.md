@@ -82,8 +82,9 @@ próxima, em andamento ou concluída, com a data.
   - [x] A release da etapa: a [v0.18.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.18.0), em 25/12/2026, com a CI da `main` verde
 - [ ] **Etapa 6 - tela de configuração global**: em andamento ([configuracao-global.md](configuracao-global.md))
   - [x] Revisar o estudo de 07/10 com o que mudou: as [decisões](configuracao-global.md#as-decisões), em 25/12/2026
-  - [ ] O arquivo da tela e a precedência sobre o `dwnvr.yaml`
-  - [ ] A rota e a tela
+  - [x] PR 1: o arquivo da tela, a precedência sobre o `dwnvr.yaml`, a rota e a tela, com a detecção, os dias, o disco livre, o idioma, o endereço e quem recebe o alerta
+  - [ ] PR 2: o formulário de câmera com a opção "padrão (N)"
+  - [ ] PR 3: o SMTP na tela, com a proteção da senha
 - [ ] **Etapa 7 - a 1.0.0**: não começou
   - [ ] Revisar os contratos ([plano.md](plano.md#o-que-a-100-promete)) e o `AGENTS.md`
   - [ ] Os TODOs abertos: algum é defeito que a 1.0.0 não deve levar?

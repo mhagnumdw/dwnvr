@@ -231,6 +231,8 @@ connection drops, but doesn't open another.
 | `DELETE /api/cameras` | `id`, `recordings=1` | **admin only**: unregisters; with `recordings=1` deletes the recordings too |
 | `GET /api/streams/probe` | `src` | **admin only**: says whether a stream delivers audio, opening it if needed |
 | `POST /api/go2rtc/restart` | - | **admin only**: restarts go2rtc, so it rereads `go2rtc.yaml`; all cameras stop for a few seconds |
+| `GET /api/settings` | - | **admin only**: the options the Settings screen changes, with where each value comes from (see [below](#the-settings)) |
+| `POST /api/settings` | `{"changes", "confirmDelete"}` | **admin only**: changes options of the whole installation, without restarting; a change that deletes recordings needs `confirmDelete` |
 | `GET /api/health` | - | **admin only**: measured bitrate, estimated days, audio and transcoding per camera, disk state, uptimes, clock, the problem of the `smtp` section and, with alerts on, the total of alerts |
 | `POST /api/reconnects/reset` | - | **admin only**: zeroes the reconnect count of all cameras; no connection drops |
 | `GET /api/health/server` | - | **admin only**: the machine that records and the dwnvr process: temperature, memory, pressure, storage, go2rtc, object detector, e-mail server, alert deliveries and latest log warnings |
@@ -285,7 +287,7 @@ response is still `200`, with the reason in `error` and `hasAudio: false`; the
 caller should treat this as "I don't know", and not as "it has no audio".
 
 `GET /api/cameras` also brings the `defaults`: an empty camera with the
-`defaults` of `dwnvr.yaml` applied. The new-camera form starts from it, and not
+`defaults` in effect applied. The new-camera form starts from it, and not
 from numbers repeated in the interface. It brings the `ranges` of the camera's
 numeric fields, the same validation with which `POST /api/cameras` rejects,
 where the `min` and `max` of the inputs come from; without a ceiling, the `max`
@@ -708,6 +710,62 @@ system without cgroup, outside Linux).
   on a hung disk, the response says so and doesn't start another test.
 - `log` brings the last 50 warnings and errors, newest to oldest, and `total`
   says how many there have been since dwnvr came up.
+
+### The settings
+
+`GET /api/settings` brings the options of the
+[Settings screen](configuration.md#the-settings-screen), under the names they
+have in `dwnvr.yaml`:
+
+```json
+{
+  "settings": {
+    "defaults.maxDays": {
+      "value": 30,
+      "source": "screen",
+      "fallback": { "value": 0, "source": "default" },
+      "range": { "min": 0 }
+    },
+    "storage.minFreeMB": { "value": 4096, "source": "file", "range": { "min": 0, "max": 244140 } },
+    "language": { "value": "pt-BR", "source": "default" }
+  },
+  "ownDetection": { "defaults.detectSensitivity": ["Portão"] },
+  "disk": { "freeBytes": 128849018880, "totalBytes": 1023993405440 },
+  "smtp": true
+}
+```
+
+- `source` is `screen` (`settings.json`), `file` (`dwnvr.yaml`) or `default`.
+  With `screen`, `fallback` is what applies if the choice is dropped.
+- `range` only comes for a number. The `max` of `storage.minFreeMB` is a quarter
+  of the disk.
+- `ownDetection` are the cameras with their own value, which don't follow the
+  option.
+- `smtp` says whether e-mail is on.
+- `problem` is a [message](#errors), and only comes with `settings.json`
+  unreadable: then nothing is saved.
+
+`POST /api/settings` takes the options to change, and `null` goes back to
+`dwnvr.yaml`. Either all of them are saved, or none: a value that isn't accepted
+is `400`, with the reason. The response is the one of the `GET`, already with
+the change.
+
+```json
+{ "changes": { "defaults.maxDays": 10, "language": null } }
+```
+
+When the change would delete recordings that the current configuration wouldn't,
+the response is `409`, nothing is saved, and `loss` says what would go away. The
+same request with `"confirmDelete": true` goes through, and the recordings are
+deleted on the next retention pass, within 1 minute:
+
+```json
+{
+  "error": "this change deletes recordings, and needs a confirmation",
+  "code": "settingsDeleteRecordings",
+  "loss": [{ "id": "cam_portao", "name": "Portão", "days": 9, "bytes": 8493465600 }]
+}
+```
 
 ## Recordings
 

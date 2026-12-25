@@ -1,0 +1,1 @@
+import{s as e}from"./language-8oKfLa2B.js";function t(t){let n=t.getContext(`2d`);if(!n)throw Error(e.media.noCanvas2d);return n}export{t};
