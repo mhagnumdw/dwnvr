@@ -93,6 +93,52 @@ func TestLinkByEmail(t *testing.T) {
 	}
 }
 
+// TestEmailLanguage: the invite goes out in the language the person chose, or
+// in the installation's while they haven't; the test email, always in the
+// installation's.
+func TestEmailLanguage(t *testing.T) {
+	if m := emailTexts.Missing(); len(m) > 0 {
+		t.Errorf("missing %v", m)
+	}
+	const pt, en = "Defina sua senha no dwnvr", "Set your dwnvr password"
+	for _, c := range []struct{ installation, person, invite, test string }{
+		{"pt-BR", "", pt, "Teste do dwnvr"},
+		{"pt-BR", "en-US", en, "Teste do dwnvr"},
+		{"en-US", "", en, "dwnvr test"},
+		{"en-US", "pt-BR", pt, "dwnvr test"},
+		// Written wrong by hand in users.json: counts as not chosen.
+		{"en-US", "fr-FR", en, "dwnvr test"},
+	} {
+		s, _ := testServer(t)
+		fake, _ := withEmail(t, s)
+		s.cfg.Language = c.installation
+		link := createWithLink(t, s, "maria", "maria@exemplo.com")
+		if err := s.users.Update(func(a *users.FileData) error {
+			a.Users[0].Language = c.person
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		requestAs(t, s, "admin", http.MethodPost, "/api/users/link/email",
+			map[string]string{"username": "maria", "url": link})
+		requestAs(t, s, "admin", http.MethodPost, "/api/email/test", map[string]string{"to": "dono@exemplo.com"})
+		if len(fake.sent) != 2 {
+			t.Fatalf("%+v: %d emails sent", c, len(fake.sent))
+		}
+		if fake.sent[0].Subject != c.invite || fake.sent[1].Subject != c.test {
+			t.Errorf("%+v: subjects %q and %q", c, fake.sent[0].Subject, fake.sent[1].Subject)
+		}
+		if c.invite == en {
+			for _, stretch := range []string{"Hello, Maria Silva.", link, "valid for 10 minutes",
+				"Your username to sign in: maria"} {
+				if !strings.Contains(fake.sent[0].Text, stretch) {
+					t.Errorf("the invite does not have %q:\n%s", stretch, fake.sent[0].Text)
+				}
+			}
+		}
+	}
+}
+
 // TestLinkByEmailChecksTheLink: the server only sends that person's open link,
 // to their email.
 func TestLinkByEmailChecksTheLink(t *testing.T) {

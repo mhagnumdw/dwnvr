@@ -26,6 +26,7 @@ import (
 
 	"github.com/mhagnumdw/dwnvr/internal/area"
 	"github.com/mhagnumdw/dwnvr/internal/detect"
+	"github.com/mhagnumdw/dwnvr/internal/language"
 	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
@@ -45,6 +46,11 @@ const (
 const DefaultStallSeconds = 15
 
 type Config struct {
+	// Language is the installation's, one of language.Known: the one of the
+	// alert and test e-mails, and of the invite of whoever hasn't chosen
+	// theirs. It doesn't change the screen, which follows each person.
+	Language string `yaml:"language"`
+
 	Server   Server   `yaml:"server"`
 	Go2RTC   Go2RTC   `yaml:"go2rtc"`
 	Storage  Storage  `yaml:"storage"`
@@ -195,6 +201,7 @@ type Camera struct {
 
 func defaults() Config {
 	return Config{
+		Language: language.Default,
 		Server: Server{
 			Listen:                 ":8080",
 			LoginAttemptsPerMinute: DefaultLoginAttemptsPerMinute,
@@ -269,6 +276,11 @@ type Warning struct {
 func (c *Config) check() []Warning {
 	p := defaults()
 	var av []Warning
+	if language.OrEmpty(c.Language) == "" {
+		av = append(av, Warning{InEffect: p.Language,
+			Problem: unknownValue("language", c.Language, language.Known)})
+		c.Language = p.Language
+	}
 	checkRange(&av, "", "server.loginAttemptsPerMinute", &c.Server.LoginAttemptsPerMinute,
 		LoginAttemptsPerMinuteRange, p.Server.LoginAttemptsPerMinute, p.Server.LoginAttemptsPerMinute)
 	if _, err := Prefixes(c.Server.TrustedProxies); err != nil {

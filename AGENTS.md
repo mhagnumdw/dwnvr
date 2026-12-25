@@ -54,10 +54,9 @@ reactive, responsive UI that works well on mobile and desktop (browser).
   an experienced native developer would, not as a literal translation. Domain
   terms use the names in the [glossary](docs/TODO/v1.0.0/glossario.md); a new
   term goes there first.
-- Three things stay in pt-BR: the chat with the maintainer; the text shown on
-  screen and in emails, until i18n (Stage 5 of the
-  [1.0.0 plan](docs/TODO/v1.0.0/README.md)) moves it into catalogs (§UI); and
-  `README.pt-BR.md`, the Portuguese twin of `README.md`.
+- Two things stay in pt-BR: the chat with the maintainer, and
+  `README.pt-BR.md`, the Portuguese twin of `README.md`. The text shown on
+  screen and in emails exists in both languages (§UI).
 - Until the [conversion](docs/TODO/v1.0.0/conversao-en-us.md) is done, part of
   the repository is still in Portuguese. New code is written in en-US anyway,
   with the glossary names; existing names change in the conversion's own
@@ -149,6 +148,9 @@ reactive, responsive UI that works well on mobile and desktop (browser).
   `server` section of the catalogs. Never a loose sentence in `writeError`, nor
   the `error` of a response straight on the screen: read it with
   `lib/server-text.ts`.
+- The text of an email has no screen to translate it: it lives in the
+  `texts.go` of the package that sends it, with one entry per language
+  (`language.Texts`), in the same words as the screen's catalogs.
 - A UI icon is `<Icon name="…" size={…} />`, and its drawing lives in
   `web/src/lib/uiIcons.ts`. A new icon goes there, in a 24×24 viewBox. No
   inline `<svg>` in a screen and no character (⋮ ✕ ▶) in place of an icon: the

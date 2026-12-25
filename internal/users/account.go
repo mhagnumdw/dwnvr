@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 
+	"github.com/mhagnumdw/dwnvr/internal/language"
 	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
@@ -76,20 +77,20 @@ func (c *Registry) Rename(username, name string) (string, error) {
 
 // SetLanguage stores the language the person, or the owner, chose. Empty goes
 // back to not having chosen: the screen follows the browser's.
-func (c *Registry) SetLanguage(username, language string) error {
-	if language != "" && KnownLanguage(language) == "" {
-		return ValidationError{msgLanguageUnknown.With(message.Params{"language": language})}
+func (c *Registry) SetLanguage(username, lang string) error {
+	if lang != "" && language.OrEmpty(lang) == "" {
+		return ValidationError{msgLanguageUnknown.With(message.Params{"language": lang})}
 	}
 	return c.Update(func(a *FileData) error {
 		if username == c.owner {
-			a.Owner.Language = language
+			a.Owner.Language = lang
 			return nil
 		}
 		i := c.indexOf(a, username)
 		if i < 0 {
 			return ErrNotFound
 		}
-		a.Users[i].Language = language
+		a.Users[i].Language = lang
 		return nil
 	})
 }

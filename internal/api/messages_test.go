@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mhagnumdw/dwnvr/internal/language"
 	"github.com/mhagnumdw/dwnvr/internal/message"
-	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
 // TestEveryMessageIsTranslated compares the messages the server defines with
@@ -80,7 +80,7 @@ func TestLanguagesMatchTheScreen(t *testing.T) {
 	for _, l := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
 		screen = append(screen, string(l[1]))
 	}
-	if !slices.Equal(screen, users.Languages) {
-		t.Errorf("the screen has %v, and the server accepts %v", screen, users.Languages)
+	if !slices.Equal(screen, language.Known) {
+		t.Errorf("the screen has %v, and the server accepts %v", screen, language.Known)
 	}
 }

@@ -2,11 +2,6 @@ package users
 
 import "time"
 
-// Languages are the ones a person can choose, with the names the screen gives
-// them: LANGUAGES, in web/src/lib/i18n/language.ts, is the same list
-// (TestLanguagesMatchTheScreen, in internal/api, checks it).
-var Languages = []string{"pt-BR", "en-US"}
-
 // The numbers of user management. Changing one of them is changing the line
 // here.
 const (

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/detect"
 	"github.com/mhagnumdw/dwnvr/internal/email"
 	"github.com/mhagnumdw/dwnvr/internal/message"
 )
@@ -45,7 +46,7 @@ func TestEmailNeedsBothThings(t *testing.T) {
 		{"smtp rejected and without the list", config.Config{SMTP: config.SMTP{Problem: message.Plain("smtp.host empty")}}, false,
 			[]string{"alerts.email.to", "smtp"}},
 		{"with both", config.Config{SMTP: smtp, Alerts: config.Alerts{Email: config.AlertsEmail{To: to}},
-			Server: config.Server{PublicURL: "https://dwnvr.exemplo.com"}}, true, nil},
+			Server: config.Server{PublicURL: "https://dwnvr.exemplo.com"}, Language: "en-US"}, true, nil},
 	} {
 		if got := MissingForEmail(&c.cfg); !slices.Equal(got, c.missing) {
 			t.Errorf("%s: missing %q, expected %q", c.name, got, c.missing)
@@ -57,8 +58,9 @@ func TestEmailNeedsBothThings(t *testing.T) {
 		if (n != nil) != c.born {
 			t.Errorf("%s: built %v, expected %v", c.name, n != nil, c.born)
 		}
-		if e, ok := n.(*Email); ok && (!slices.Equal(e.to, to) || e.publicURL != c.cfg.Server.PublicURL) {
-			t.Errorf("%s: to %v and address %q", c.name, e.to, e.publicURL)
+		if e, ok := n.(*Email); ok && (!slices.Equal(e.to, to) || e.publicURL != c.cfg.Server.PublicURL ||
+			e.language != c.cfg.Language) {
+			t.Errorf("%s: to %v, address %q and language %q", c.name, e.to, e.publicURL, e.language)
 		}
 	}
 	if _, ok := Notifiers[NotifierEmail]; !ok {
@@ -80,7 +82,7 @@ func TestAlertMessage(t *testing.T) {
 		}}
 	f := &fakeSender{}
 	e := &Email{sender: f, to: []string{"fulano@exemplo.com", "ciclana@exemplo.com"},
-		publicURL: "https://dwnvr.exemplo.com"}
+		publicURL: "https://dwnvr.exemplo.com", language: "pt-BR"}
 	if err := e.Send(context.Background(), a); err != nil {
 		t.Fatal(err)
 	}
@@ -129,21 +131,83 @@ func TestAlertMessage(t *testing.T) {
 	}
 }
 
-// TestMessageWithoutAddress: without server.publicUrl, neither the text nor
-// the HTML carry a link, and both say who to ask.
-func TestMessageWithoutAddress(t *testing.T) {
-	m, err := alertMessage(alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli()),
-		[]string{"fulano@exemplo.com"}, "")
+// TestEveryAlertText: no language is missing a text, nor a family's name.
+func TestEveryAlertText(t *testing.T) {
+	if m := alertTexts.Missing(); len(m) > 0 {
+		t.Errorf("missing %v", m)
+	}
+	for l, texts := range alertTexts {
+		for _, f := range detect.Families {
+			if texts.families[f] == "" {
+				t.Errorf("%s: no name for the family %q", l, f)
+			}
+		}
+		if texts.language != l {
+			t.Errorf("%s: the HTML says it's in %q", l, texts.language)
+		}
+	}
+}
+
+// TestAlertMessageInEnglish: the same message as TestAlertMessage in en-US,
+// with the date month first, the decimal point and the 24-hour clock; the
+// names the user typed stay as they are.
+func TestAlertMessageInEnglish(t *testing.T) {
+	at := time.Date(2026, 10, 27, 14, 32, 5, 0, time.Local)
+	a := Alert{Camera: "cam garagem", CameraName: "Garagem", AtMs: at.UnixMilli(),
+		Frame: []byte("jpeg"), Objects: []Object{
+			{Family: "person", Class: "person", Score: 0.87, Areas: []string{"Portão"}},
+			{Family: "person", Class: "person", Score: 0.551, Areas: []string{"Portão", "Calçada", "Rampa"}},
+			{Family: "vehicle", Class: "car", Score: 0.7},
+		}}
+	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "https://dwnvr.exemplo.com", "en-US")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string]string{"texto": m.Text, "HTML": m.HTML} {
-		if strings.Contains(body, "#rec?") || !strings.Contains(body, "server.publicUrl") {
-			t.Errorf("%s without the address:\n%s", name, body)
+	if want := "[Alert] Garagem(Portão, Calçada and Rampa): person and vehicle at 14:32"; m.Subject != want {
+		t.Errorf("subject %q, expected %q", m.Subject, want)
+	}
+	want := "Person and vehicle on camera Garagem, Tuesday, 10/27/2026 at 14:32:05.\n\n" +
+		"- Person 0.87, in the area Portão\n" +
+		"- Person 0.55, in the areas Portão, Calçada and Rampa\n" +
+		"- Vehicle 0.70\n\n" +
+		"View in the recording:\nhttps://dwnvr.exemplo.com/#rec?cam=cam+garagem&day=2026-10-27&t=14:32:05\n"
+	if m.Text != want {
+		t.Errorf("body\n%s\nwant\n%s", m.Text, want)
+	}
+	for _, snippet := range []string{
+		`<html lang="en-US">`,
+		"In the areas Portão, Calçada and Rampa · Tuesday, 10/27/2026 at 14:32:05",
+		"Alert · Garagem</td>", ">Alert from camera Garagem</div>", ">Person and vehicle</div>",
+		"Camera Garagem · Tuesday, 10/27/2026\u00a0at\u00a014:32:05",
+		"areas Portão, Calçada and Rampa", "whole image", "View in the recording</a>",
+		`alt="Frame from camera Garagem at 14:32:05"`,
+	} {
+		if !strings.Contains(m.HTML, snippet) {
+			t.Errorf("the HTML doesn't have %q", snippet)
 		}
 	}
-	if strings.Contains(m.HTML, "<a ") {
-		t.Error("the HTML has a link without the address")
+}
+
+// TestMessageWithoutAddress: without server.publicUrl, neither the text nor
+// the HTML carry a link, and both say who to ask.
+func TestMessageWithoutAddress(t *testing.T) {
+	for lang, ask := range map[string]string{
+		"pt-BR": "peça ao administrador que defina ", "en-US": "ask the administrator to set ",
+	} {
+		m, err := alertMessage(alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli()),
+			[]string{"fulano@exemplo.com"}, "", lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{"text": m.Text, "HTML": m.HTML} {
+			if strings.Contains(body, "#rec?") || !strings.Contains(body, "server.publicUrl") ||
+				!strings.Contains(body, ask) {
+				t.Errorf("%s, %s without the address:\n%s", lang, name, body)
+			}
+		}
+		if strings.Contains(m.HTML, "<a ") {
+			t.Errorf("%s: the HTML has a link without the address", lang)
+		}
 	}
 }
 
@@ -153,7 +217,7 @@ func TestMessageWithoutAddress(t *testing.T) {
 func TestMessageWithoutFrame(t *testing.T) {
 	a := alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli())
 	a.Frame = nil
-	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "https://dwnvr.exemplo.com")
+	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "https://dwnvr.exemplo.com", "pt-BR")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +234,7 @@ func TestMessageWithoutFrame(t *testing.T) {
 func TestSubjectWithoutArea(t *testing.T) {
 	a := alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli())
 	a.Objects[0].Areas = nil
-	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "")
+	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "", "pt-BR")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +249,7 @@ func TestSubjectWithoutArea(t *testing.T) {
 func TestSubjectOnOneLine(t *testing.T) {
 	a := alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli())
 	a.Objects[0].Areas = []string{"Portão\r\nprincipal"}
-	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "")
+	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "", "pt-BR")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +264,7 @@ func TestMessageEscapesTheName(t *testing.T) {
 	a := alertOf(time.Date(2026, 10, 27, 3, 0, 0, 0, time.Local).UnixMilli())
 	a.CameraName = `Frente <script>"x"</script>`
 	a.Objects[0].Areas = []string{"<b>Portão</b>"}
-	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "")
+	m, err := alertMessage(a, []string{"fulano@exemplo.com"}, "", "pt-BR")
 	if err != nil {
 		t.Fatal(err)
 	}

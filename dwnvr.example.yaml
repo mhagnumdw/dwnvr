@@ -4,6 +4,12 @@
 # comments are safe. The camera list lives in cameras.json, next to this file,
 # because it is what the camera form needs to write.
 
+# The language of the e-mails dwnvr sends: the detection alert, the test and
+# the set-password link of whoever hasn't chosen a language in "Minha conta".
+# pt-BR (the default) or en-US. The screen doesn't follow it: each person sees
+# it in their own. See docs/configuration.md, "The language of the e-mails".
+# language: pt-BR
+
 server:
   listen: ":8080"
   # With both empty, authentication is off. That is on purpose, so the first

@@ -1023,7 +1023,9 @@ that person's open link (`http` or `https`, with no username or query, only the
 `#invite?token=`) and sends it to their e-mail. It returns `{"sentTo": "..."}`.
 Another person's link, in another form, or a person without e-mail, are `400`;
 an expired or used link, `410`; e-mail off, `409`; the e-mail server refusing,
-`502` with its response. The log says who it went to, never the link.
+`502` with its response. The log says who it went to, never the link. The
+e-mail goes out in the language the person chose, or in the
+[installation's](configuration.md#the-language-of-the-e-mails).
 
 ## My account
 

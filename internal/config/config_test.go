@@ -218,6 +218,32 @@ defaults:
 	}
 }
 
+// TestLanguage: the known ones hold; the key absent or without a value is
+// pt-BR, so whoever only updates keeps getting the e-mails in Portuguese; and
+// any other becomes a warning and pt-BR.
+func TestLanguage(t *testing.T) {
+	for _, c := range []struct {
+		yaml, want string
+		warns      bool
+	}{
+		{"", "pt-BR", false},
+		{"language:", "pt-BR", false},
+		{"language: pt-BR", "pt-BR", false},
+		{"language: en-US", "en-US", false},
+		{`language: ""`, "pt-BR", true},
+		{"language: en", "pt-BR", true},
+		{"language: fr-FR", "pt-BR", true},
+	} {
+		cfg, _, warnings, err := loadWithWarnings(t, c.yaml, "")
+		if err != nil {
+			t.Fatalf("%q: %v", c.yaml, err)
+		}
+		if _, warned := byField(warnings)["language"]; cfg.Language != c.want || warned != c.warns {
+			t.Errorf("%q: %q, warnings %+v", c.yaml, cfg.Language, warnings)
+		}
+	}
+}
+
 // TestNoFileStartsWithDefaults: first use doesn't require writing anything.
 // Without dwnvr.yaml and without cameras.json dwnvr starts with the defaults,
 // with no warning.
