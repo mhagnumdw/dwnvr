@@ -80,11 +80,14 @@ jobs:
           category: trivy-detect-${{ matrix.arch }}
 
       # The same search, now as a table in the log and failing the job. The flaw
-      # database and Trivy are already here.
+      # database and Trivy are already here, and so the cache is off: with it on,
+      # the action restores the previous run's database over the one the step
+      # above has just downloaded, finds nothing new and saves the old one again.
       - name: fail if there is a finding
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: true
+          cache: false
           image-ref: ${{ env.IMAGE }}
           scanners: vuln
           ignore-unfixed: true
