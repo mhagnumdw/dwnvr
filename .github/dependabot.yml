@@ -89,10 +89,11 @@ updates:
       prefix: build
       include: scope
     ignore:
-      # Patch only: requirements.txt is compiled for Python 3.12.
+      # The tag already floats on the patch (3.12-slim-trixie), and
+      # requirements.txt is compiled for Python 3.12.
       - dependency-name: python
         update-types: [version-update:semver-minor, version-update:semver-major]
-      # The tag already floats on the patch (1.27-alpine, 24-alpine). Bumping the
+      # These float on the patch too (1.27-alpine, 24-alpine). Bumping the
       # version means changing every place in the "Go or Node version" line of
       # AGENTS.md §Ripple effects, and Dependabot would only touch the
       # Dockerfile.

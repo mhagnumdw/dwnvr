@@ -231,11 +231,11 @@ Per ecosystem:
   (`open-pull-requests-limit: 0`, which keeps the security update). The
   versions in `requirements.in` are the ones that exported the `.onnx` and
   measured the delivery, and changing one requires checking again.
-- **`docker`** (both Dockerfiles): `python:3.12.12-slim-trixie` only on the
-  patch, because `requirements.txt` is compiled for 3.12. `golang:1.27-alpine`
-  and `node:24-alpine` also only on the patch: their tag already floats, and
-  changing version means changing it in the other places too. `ghcr.io/astral-sh/uv`,
-  everything.
+- **`docker`** (both Dockerfiles): `python:3.12-slim-trixie`,
+  `golang:1.27-alpine` and `node:24-alpine` get no PR, because the tag already
+  floats on the patch. Going past that is done by hand: `requirements.txt` is
+  compiled for Python 3.12, and the Go and Node versions live in other places
+  too. `ghcr.io/astral-sh/uv`, everything.
 - **`pre-commit`**: the `rev`s in `.pre-commit-config.yaml`, except lychee.
   Dependabot only strips the leading `v` from the `rev`, and with
   `lychee-v0.24.2` it knocks the run over; and the lychee that runs is the
@@ -368,11 +368,12 @@ and in the Python packages. The finding goes to the Security tab, under Code
 scanning (Trivy tool, one category per architecture), and the job fails, which
 sends an e-mail. The file's header says why only this image.
 
-The fix is almost always the base: bump the `python:3.12.X-slim-trixie` tag on
-the two `FROM` lines of `dwnvr-detect/Dockerfile` and do a release. The tag of
-a Python patch stops being rebuilt when the next one comes out, and the image
-that uses it is left with that day's Debian packages. The alert closes on its
-own on the first run after the release.
+The fix is almost always a release. The `python:3.12-slim-trixie` tag of
+`dwnvr-detect/Dockerfile` floats on the patch, and each build picks up the
+Debian packages of the day the tag was last rebuilt. Never pin it to a patch
+(`3.12.X`): that tag stops being rebuilt when the next patch comes out, and the
+image is left with that day's packages. The alert closes on its own on the
+first run after the release.
 
 ```sh
 gh workflow run trivy.yml   # run now, without waiting for Monday
