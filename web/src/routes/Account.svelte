@@ -1,8 +1,8 @@
 <!--
-  My account: what each person changes about themselves, of any role. The photo
-  and the name apply to everyone; the password only to whoever is not the owner,
-  whose password lives in dwnvr.yaml. The theme is this browser's, and the only
-  thing here that doesn't go to the server. You get here through the avatar in
+  My account: what each person changes about themselves, of any role. The photo,
+  the name and the language apply to everyone; the password only to whoever is
+  not the owner, whose password lives in dwnvr.yaml. The theme is this browser's,
+  and the only thing here that doesn't go to the server. You get here through the avatar in
   the header: there is no tab.
 -->
 <script lang="ts">
@@ -13,7 +13,8 @@
   import { shrinkPhoto } from '../lib/avatar.ts';
   import Avatar from '../components/Avatar.svelte';
   import PasswordField from '../components/PasswordField.svelte';
-  import { t } from '../lib/i18n/language.ts';
+  import { followChoice, LANGUAGE_NAMES, LANGUAGES, t } from '../lib/i18n/language.ts';
+  import type { Language } from '../lib/i18n/language.ts';
   import { THEME_CHOICES, setTheme, theme } from '../lib/theme.svelte.ts';
 
   // Null until the API answers.
@@ -82,6 +83,25 @@
       nameState = { busy: false, error: '', ok: true };
     } catch (err) {
       nameState = { busy: false, error: messageOf(err), ok: false };
+    }
+  }
+
+  // ---- language ------------------------------------------------------------
+
+  // Null is the browser's language: the person hasn't chosen one.
+  const languageChoices: readonly (Language | null)[] = [null, ...LANGUAGES];
+  let languageState = $state({ busy: false, error: '' });
+
+  async function chooseLanguage(choice: Language | null) {
+    languageState = { busy: true, error: '' };
+    try {
+      const r = await api.changeLanguage(choice);
+      refresh(r);
+      // Reloading: the buttons stay disabled until the page goes away.
+      if (followChoice(r.user.language)) return;
+      languageState.busy = false;
+    } catch (err) {
+      languageState = { busy: false, error: messageOf(err) };
     }
   }
 
@@ -167,7 +187,7 @@
     <div class="card form">
       <strong id="theme-title">{t.account.theme}</strong>
       <span class="small muted">{t.account.themeHint}</span>
-      <div class="row wrap themes" role="group" aria-labelledby="theme-title">
+      <div class="row wrap choices" role="group" aria-labelledby="theme-title">
         {#each THEME_CHOICES as c (c)}
           <button
             type="button"
@@ -179,6 +199,26 @@
           >
         {/each}
       </div>
+    </div>
+
+    <div class="card form">
+      <strong id="language-title">{t.account.language}</strong>
+      <span class="small muted">{t.account.languageHint}</span>
+      <div class="row wrap choices" role="group" aria-labelledby="language-title">
+        {#each languageChoices as c (c)}
+          {@const on = (p.language ?? null) === c}
+          <button
+            type="button"
+            class:on
+            aria-pressed={on}
+            lang={c}
+            disabled={languageState.busy}
+            onclick={() => chooseLanguage(c)}
+            >{c ? LANGUAGE_NAMES[c] : t.account.browserLanguage}</button
+          >
+        {/each}
+      </div>
+      {#if languageState.error}<span class="small error">{languageState.error}</span>{/if}
     </div>
 
     {#if p.owner}
@@ -284,18 +324,18 @@
     font-size: 13px;
   }
 
-  .themes {
+  .choices {
     gap: 8px;
   }
 
-  .themes button {
+  .choices button {
     min-height: 36px;
     padding: 5px 12px;
     font-size: 13px;
     color: var(--dim);
   }
 
-  .themes button.on {
+  .choices button.on {
     color: var(--fg);
     border-color: var(--accent);
     background: var(--active-bg);

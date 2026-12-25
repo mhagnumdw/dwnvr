@@ -14,6 +14,7 @@ import { areaInQuery } from './area.ts';
 import type { FilterArea, Point, Rule } from './area.ts';
 import type { FamilyName } from './icons.ts';
 import { t } from './i18n/language.ts';
+import type { Language } from './i18n/language.ts';
 import { serverError, serverText, type MaybeMessage, type ServerMessage } from './server-text.ts';
 
 let onUnauthorized = () => {
@@ -191,6 +192,12 @@ export const api = {
     }),
   changeName: (name: string) =>
     request<WithPerson>('account/name', { method: 'POST', body: JSON.stringify({ name }) }),
+  // Null goes back to the browser's language.
+  changeLanguage: (language: Language | null) =>
+    request<WithPerson>('account/language', {
+      method: 'POST',
+      body: JSON.stringify({ language: language ?? '' }),
+    }),
   uploadAvatar: (jpeg: Blob) =>
     request<WithPerson>('account/avatar', {
       method: 'PUT',
@@ -353,13 +360,15 @@ function baseWS() {
 export type Role = 'admin' | 'viewer';
 
 // Who is logged in. With authentication off it comes as admin and owner, with
-// no user or name. `avatar` is the photo's id, and only comes with a photo.
+// no user or name. `avatar` is the photo's id, and only comes with a photo;
+// `language`, only with one chosen in My account.
 export interface Person {
   username?: string;
   name?: string;
   role: Role;
   owner: boolean;
   avatar?: string;
+  language?: Language;
 }
 
 export interface Session {

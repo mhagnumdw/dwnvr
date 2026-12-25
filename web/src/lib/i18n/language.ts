@@ -11,14 +11,24 @@
 // the page, so every text, including the ones computed once at load (the tab
 // names), comes out in the new one without each screen having to react.
 //
-// Which language: the one saved on this device (`dwnvr.language`), then the
-// browser's, and English for any other.
+// Which language: the one the person chose in My account, then the browser's,
+// and English for any other. The choice lives on the server, with the person;
+// `dwnvr.language` is this device's copy of it, so the page already opens in
+// the right language, before knowing who is there (see `followChoice`).
 
 import type { Catalog } from './pt-BR.ts';
 
 export type Language = 'pt-BR' | 'en-US';
 
+// The server accepts the same ones (`users.Languages`).
 export const LANGUAGES: readonly Language[] = ['pt-BR', 'en-US'];
+
+// Each one in its own language, whatever the screen's: whoever landed on a
+// language they can't read still finds theirs.
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  'pt-BR': 'Português (Brasil)',
+  'en-US': 'English (US)',
+};
 
 // For a browser in a language dwnvr doesn't have.
 export const FALLBACK: Language = 'en-US';
@@ -62,6 +72,27 @@ export function startLanguage(): Language {
     // Blocked site data: the browser's language.
   }
   return isLanguage(saved) ? saved : browserLanguage();
+}
+
+// followChoice makes this device follow the person's choice, or the browser when
+// there is none, and reloads the page if it is in another language. It says
+// whether it is reloading, so the caller doesn't start anything on a page about
+// to go away.
+//
+// It asks `startLanguage` what the reloaded page would open in, instead of
+// comparing with the choice: with site data blocked the copy doesn't stick, the
+// answer is the language already on screen, and the page doesn't reload
+// forever.
+export function followChoice(choice: Language | undefined): boolean {
+  try {
+    if (choice) localStorage.setItem(STORAGE_KEY, choice);
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Blocked site data: the browser's language.
+  }
+  if (startLanguage() === language) return false;
+  location.reload();
+  return true;
 }
 
 export async function loadLanguage(lang: Language) {

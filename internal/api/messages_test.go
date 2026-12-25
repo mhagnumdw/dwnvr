@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mhagnumdw/dwnvr/internal/message"
+	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
 // TestEveryMessageIsTranslated compares the messages the server defines with
@@ -60,5 +61,26 @@ func TestEveryMessageIsTranslated(t *testing.T) {
 	}
 	for _, code := range slices.Sorted(maps.Keys(translated)) {
 		t.Errorf("%s: in the catalog, but the server doesn't have it", code)
+	}
+}
+
+// TestLanguagesMatchTheScreen compares the languages a person can choose with
+// the ones the screen has: one missing here would be a button that always
+// fails.
+func TestLanguagesMatchTheScreen(t *testing.T) {
+	b, err := os.ReadFile("../../web/src/lib/i18n/language.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`LANGUAGES: readonly Language\[\] = \[([^\]]*)\]`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("no LANGUAGES in language.ts")
+	}
+	var screen []string
+	for _, l := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
+		screen = append(screen, string(l[1]))
+	}
+	if !slices.Equal(screen, users.Languages) {
+		t.Errorf("the screen has %v, and the server accepts %v", screen, users.Languages)
 	}
 }

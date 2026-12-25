@@ -17,6 +17,7 @@ var (
 	msgNameEmpty       = message.Define("nameEmpty", "empty name")
 	msgNameTooLong     = message.Define("nameTooLong", "name longer than {max} characters")
 	msgNameControlChar = message.Define("nameControlChar", "name with a control character")
+	msgLanguageUnknown = message.Define("languageUnknown", "unknown language \"{language}\"")
 	msgEmailTooLong    = message.Define("emailTooLong", "e-mail longer than {max} characters")
 	msgEmailTaken      = message.Define("emailTaken", "someone already has this e-mail")
 

@@ -51,6 +51,7 @@ var (
 	msgChangingEmail    = message.Define("changingEmail", "changing the e-mail")
 	msgCheckingEmail    = message.Define("checkingEmail", "checking the e-mail")
 	msgChangingName     = message.Define("changingName", "changing the name")
+	msgChangingLang     = message.Define("changingLanguage", "changing the language")
 	msgChangingPass     = message.Define("passwordChanging", "changing the password")
 	msgSettingPass      = message.Define("passwordSetting", "setting the password")
 	msgSessionAfterPass = message.Define("openingSessionAfterChange", "opening the session of who just changed the password")

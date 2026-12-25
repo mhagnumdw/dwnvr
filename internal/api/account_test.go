@@ -154,6 +154,50 @@ func TestNameAndAvatarThroughTheAccount(t *testing.T) {
 	}
 }
 
+// The language goes with the person to every response that says who they are,
+// and only when they chose one.
+func TestLanguageThroughTheAccount(t *testing.T) {
+	jose := users.User{Username: "jose", Name: "José", Role: users.RoleViewer,
+		PasswordHash: "$guardada$do-jose", Language: "klingon"}
+	s, _ := testServer(t)
+	withAuth(t, s, maria, jose)
+
+	languageOf := func(username string) any {
+		t.Helper()
+		rec, resp := requestAs(t, s, username, http.MethodGet, "/api/session", nil)
+		p, _ := resp["user"].(map[string]any)
+		if p["username"] != username { // without a session there is no language either
+			t.Fatalf("%s's session: status %d, %s", username, rec.Code, rec.Body)
+		}
+		return p["language"]
+	}
+	for _, username := range []string{"maria", "admin"} {
+		if l := languageOf(username); l != nil {
+			t.Errorf("%s hasn't chosen, and the session says %v", username, l)
+		}
+		rec, resp := requestAs(t, s, username, http.MethodPost, "/api/account/language", map[string]string{"language": "en-US"})
+		if p, _ := resp["user"].(map[string]any); rec.Code != http.StatusOK || p["language"] != "en-US" {
+			t.Errorf("%s: status %d, %s", username, rec.Code, rec.Body)
+		}
+		if l := languageOf(username); l != "en-US" {
+			t.Errorf("%s chose en-US, and the session says %v", username, l)
+		}
+		rec, resp = requestAs(t, s, username, http.MethodPost, "/api/account/language", map[string]string{"language": "fr-FR"})
+		if rec.Code != http.StatusBadRequest || resp["code"] != "languageUnknown" {
+			t.Errorf("%s, unknown language: status %d, %s", username, rec.Code, rec.Body)
+		}
+		if rec, _ := requestAs(t, s, username, http.MethodPost, "/api/account/language", map[string]string{"language": ""}); rec.Code != http.StatusOK {
+			t.Errorf("%s, back to the browser's: status %d, %s", username, rec.Code, rec.Body)
+		}
+		if l := languageOf(username); l != nil {
+			t.Errorf("%s went back to the browser's, and the session says %v", username, l)
+		}
+	}
+	if l := languageOf("jose"); l != nil {
+		t.Errorf("a language only the file has reached the screen: %v", l)
+	}
+}
+
 // Without authentication there is no one to own the account and no registry:
 // whoever reaches the screen is admin, and nothing that writes to users.json
 // or avatars/ goes through.
@@ -161,7 +205,7 @@ func TestNoAuthNothingIsSaved(t *testing.T) {
 	s, _ := testServer(t)
 	routes := []string{
 		"GET /api/account", "POST /api/account/password", "POST /api/account/name",
-		"PUT /api/account/avatar", "DELETE /api/account/avatar",
+		"POST /api/account/language", "PUT /api/account/avatar", "DELETE /api/account/avatar",
 		"POST /api/users/link", "DELETE /api/users?username=maria",
 		"DELETE /api/users/avatar?username=maria",
 	}
