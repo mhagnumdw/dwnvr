@@ -2,6 +2,16 @@
 
 > Generated automatically on release by git-cliff (`.github/workflows/release.yml`); dates in UTC; do not edit by hand.
 
+## [v0.18.1](https://github.com/mhagnumdw/dwnvr/compare/v0.18.0...v0.18.1) (2026-12-25)
+
+### Fixed
+
+- fix(detect): object detector image with Debian up to date ([#119](https://github.com/mhagnumdw/dwnvr/pull/119)) ([e609d11b](https://github.com/mhagnumdw/dwnvr/commit/e609d11be2becde830c013e445ef37fde1c147c7))
+
+### Docs
+
+- docs(todo): stage 5 released as v0.18.0 ([c16395a3](https://github.com/mhagnumdw/dwnvr/commit/c16395a3f35d06980d103adce7b95643116bedff))
+
 ## [v0.18.0](https://github.com/mhagnumdw/dwnvr/compare/v0.17.0...v0.18.0) (2026-12-25)
 
 ### Added
