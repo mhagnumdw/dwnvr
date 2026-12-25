@@ -2,16 +2,13 @@
 #
 # The dwnvr-detect image has the Debian base of python:*-slim, and the Debian
 # package stays at the version of the day the image was built. Dependabot does
-# not warn about flaws in image packages, it only bumps the base tag when a new
-# Python version comes out; and the tag of a Python patch stops being rebuilt
-# when the next one comes out, so it freezes the Debian packages. Trivy reads the
-# packages from inside the published image and checks them against the public
-# flaw databases.
+# not warn about flaws in image packages. Trivy reads the packages from inside
+# the published image and checks them against the public flaw databases.
 #
 # Only flaws that already have a fix (ignore-unfixed), and only HIGH and
 # CRITICAL: the rest has nothing to be done and would become noise. The fix is
-# to bump the python tag in dwnvr-detect/Dockerfile and make a release, because
-# latest only changes then.
+# to make a release: the python tag in dwnvr-detect/Dockerfile floats on the
+# patch, so the build picks up the current Debian, and latest only changes then.
 #
 # The dwnvr image is left out: it is `scratch` with a Go binary, and what Trivy
 # would find in it govulncheck.yml finds with fewer false alarms.
