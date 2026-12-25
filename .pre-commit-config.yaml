@@ -89,7 +89,7 @@ repos:
   # hook look only at the commit's files, not the config's `globs`, which is
   # the whole repository.
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.1
+    rev: v0.25.0
     hooks:
       - id: markdownlint-cli2
         priority: format
@@ -121,7 +121,7 @@ repos:
   # so it needs Docker. The `entry` repeats the hook's to pin the tag: the
   # original uses the untagged image, which changes by itself.
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint-docker
         priority: check
@@ -140,7 +140,7 @@ repos:
   # credential. The rules are in .github/zizmor.yml. In the clone it runs
   # offline; CI hands it a token, which turns on the audits that query GitHub.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.32.0
+    rev: v1.33.1
     hooks:
       - id: zizmor
         priority: check
@@ -158,7 +158,7 @@ repos:
   # .betterleaks.toml and flags the example passwords that the filter there
   # allows.
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.10.1
+    rev: v2.0.3
     hooks:
       - id: betterleaks
         priority: check
@@ -177,7 +177,7 @@ repos:
   # would find nothing. It is built with the Go from default_language_version,
   # above.
   - repo: https://github.com/golangci/golangci-lint
-    rev: v2.15.0
+    rev: v2.16.0
     hooks:
       - id: golangci-lint-full
         priority: check
@@ -309,7 +309,7 @@ repos:
   # dwnvr-detect Python: lint and formatting, flake8 and black in a single
   # tool. The rules are in dwnvr-detect/ruff.toml.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         priority: format
