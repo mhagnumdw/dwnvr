@@ -89,3 +89,30 @@ func TestLossLeavesOutWhatWasAlreadyGoing(t *testing.T) {
 		t.Errorf("loss %+v (%v), want only the day of 3 days ago", loss, err)
 	}
 }
+
+// TestLossCountsTheQuota: today the quota of cam_b frees the space that spares
+// cam_a. The new maximum age deletes cam_a, and that is the change's doing.
+func TestLossCountsTheQuota(t *testing.T) {
+	cams := []config.Camera{{ID: "cam_a", QuotaMB: 1000}, {ID: "cam_b", QuotaMB: 2}}
+	m, st := newManager(t, 100, &cams)
+	record(t, st, "cam_a", daysAgo(5), 1, mb)
+	record(t, st, "cam_b", daysAgo(0), 3, mb)
+	total := func() int64 { return st.Camera("cam_a").TotalBytes() + st.Camera("cam_b").TotalBytes() }
+	start := total()
+	m.free = func(string) (int64, error) { return 99*mb + start - total(), nil }
+
+	next := &config.Config{Storage: config.Storage{MinFreeMB: 100}, Defaults: config.Defaults{MaxDays: 2}}
+	loss, err := m.Loss(next)
+	if err != nil || len(loss) != 1 || loss[0].ID != "cam_a" || loss[0].Days != 1 {
+		t.Errorf("loss %+v (%v), want the day of cam_a", loss, err)
+	}
+	if total() != start {
+		t.Error("asking deleted something")
+	}
+	if err := m.Enforce(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(st.Camera("cam_a").Days()); n != 1 {
+		t.Errorf("the pass of today left %d days of cam_a, want 1", n)
+	}
+}

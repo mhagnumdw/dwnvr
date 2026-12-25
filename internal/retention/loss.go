@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/store"
 )
 
 // CameraLoss is what a camera would lose: whole days, the oldest ones.
@@ -38,8 +39,10 @@ type daySize struct {
 // nothing. It's the question the Settings screen asks before saving, because
 // there's no way back.
 //
-// It only looks at the two limits that screen changes, the maximum age and the
-// minimum free disk. The quota is the same in both configurations.
+// It compares the two limits that screen changes, the maximum age and the
+// minimum free disk. The quota is the same in both configurations, and what is
+// over it goes away before either is applied, as in Enforce: the space it frees
+// changes which days the minimum free disk reaches.
 func (m *Manager) Loss(next *config.Config) ([]CameraLoss, error) {
 	current := m.live.Get()
 	s := snapshot{now: m.now(), days: map[string][]daySize{}}
@@ -49,12 +52,18 @@ func (m *Manager) Loss(next *config.Config) ([]CameraLoss, error) {
 			return nil, err
 		}
 	}
-	for _, c := range m.cameras() {
+	for _, c := range m.resolved(current) {
 		idx := m.store.Camera(c.ID)
+		var days []daySize
 		for _, d := range idx.Days() {
-			s.days[c.ID] = append(s.days[c.ID],
-				daySize{cameraDay{c.ID, d.Day}, d.Bytes + idx.FramesBytes(d.Day)})
+			days = append(days, daySize{cameraDay{c.ID, d.Day}, d.Bytes + idx.FramesBytes(d.Day)})
 		}
+		var freed int64
+		var err error
+		if s.days[c.ID], freed, err = withinQuota(idx, days, c.QuotaMB<<20); err != nil {
+			return nil, err
+		}
+		s.free += freed
 	}
 	now, then := m.doomed(current, s), m.doomed(next, s)
 
@@ -72,6 +81,39 @@ func (m *Manager) Loss(next *config.Config) ([]CameraLoss, error) {
 		}
 	}
 	return losses, nil
+}
+
+// withinQuota takes out of days what enforceQuota would delete, segment by
+// segment like EvictOldest, without touching the disk. The index of a day is only
+// read with the camera over its quota.
+func withinQuota(idx *store.Camera, days []daySize, quota int64) (kept []daySize, freed int64, err error) {
+	excess := idx.TotalBytes() - quota
+	if quota <= 0 {
+		return days, 0, nil
+	}
+	for excess > 0 && len(days) > 0 {
+		list, err := idx.LoadDay(days[0].day)
+		if err != nil {
+			return nil, 0, err
+		}
+		var evicted int64
+		removed := 0
+		for _, e := range list {
+			if evicted >= excess {
+				break
+			}
+			evicted += e.Size
+			removed++
+		}
+		excess -= evicted
+		if removed < len(list) {
+			days[0].bytes -= evicted
+			return days, freed + evicted, nil
+		}
+		freed += days[0].bytes
+		days = days[1:]
+	}
+	return days, freed, nil
 }
 
 // doomed is the days that a pass with cfg would delete, with the size of each

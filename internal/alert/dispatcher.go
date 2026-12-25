@@ -32,11 +32,13 @@ type Dispatcher struct {
 	// mu covers everything below. No send happens with it held.
 	mu sync.Mutex
 	// notifiers and states go together, one state per notifier. SetNotifiers
-	// swaps both slices for others and moves swaps, by which a send that was in
-	// progress knows that its notifier isn't there anymore.
-	notifiers []Notifier
-	states    []NotifierState
-	swaps     int
+	// swaps both slices for others, and moves recipients when who receives
+	// changes: by it a send in progress knows its result is old news.
+	notifiers  []Notifier
+	states     []NotifierState
+	recipients int
+	// running is Run being at it.
+	running bool
 	// queue takes the alert to the send goroutine, and rateCap decides whether
 	// it gets in. Nil until there's a notifier; after that they stay, even if
 	// the last one goes away.
@@ -117,7 +119,9 @@ func (c *Dispatcher) SetNotifiers(notifiers []Notifier, newRecipients bool) (nee
 		}
 	}
 	c.notifiers, c.states = notifiers, states
-	c.swaps++
+	if newRecipients {
+		c.recipients++
+	}
 	if len(notifiers) == 0 || c.queue != nil {
 		return false
 	}
@@ -179,14 +183,17 @@ func (c *Dispatcher) drop(reason dropReason) {
 }
 
 // Run hands the queued alerts to the notifiers, one at a time, until ctx is
-// done. Without a notifier, it returns right away.
+// done. Without a notifier, or with another Run already at it, it returns right
+// away: two of them would send at the same time and out of order.
 func (c *Dispatcher) Run(ctx context.Context) {
 	c.mu.Lock()
 	queue := c.queue
-	c.mu.Unlock()
-	if queue == nil {
+	if queue == nil || c.running {
+		c.mu.Unlock()
 		return
 	}
+	c.running = true
+	c.mu.Unlock()
 	for {
 		select {
 		case <-ctx.Done():
@@ -234,28 +241,30 @@ func (c *Dispatcher) withDrawnFrame(a Alert) Alert {
 // stuck notifier doesn't eat the next one's deadline.
 func (c *Dispatcher) send(ctx context.Context, a Alert) {
 	c.mu.Lock()
-	notifiers, swaps := c.notifiers, c.swaps
+	notifiers, recipients := c.notifiers, c.recipients
 	c.mu.Unlock()
-	for i, m := range notifiers {
+	for _, m := range notifiers {
 		sendCtx, cancel := context.WithTimeout(ctx, SendTimeout)
 		err := m.Send(sendCtx, a)
 		cancel()
 
-		c.noteSend(swaps, i, err)
+		c.noteSend(recipients, m.Name(), err)
 		if err != nil {
 			c.log.Warn("sending the alert failed", "notifier", m.Name(), "cam", a.Camera, "err", err)
 		}
 	}
 }
 
-// noteSend writes down how the send of notifier i went. If the notifiers were
-// swapped in the middle of it, the result is dropped: it's no news about the
-// one that took its place.
-func (c *Dispatcher) noteSend(swaps, i int, err error) {
+// noteSend writes down how the send of a notifier went. If the recipients
+// changed in the middle of it, or the notifier is gone, the result is dropped:
+// it's no news about who receives now. A swap that keeps the recipients, like
+// another language, doesn't make the result any less true.
+func (c *Dispatcher) noteSend(recipients int, name string, err error) {
 	now := c.now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if swaps != c.swaps {
+	i := slices.IndexFunc(c.states, func(e NotifierState) bool { return e.Name == name })
+	if recipients != c.recipients || i < 0 {
 		return
 	}
 	e := &c.states[i]

@@ -106,7 +106,11 @@ O resto fica de fora, pelos motivos do estudo.
 Só em `detect` e `detectSensitivity`, o formulário passa a mostrar "padrão (N)"
 como uma opção à parte: dá para ver o que é herdado, voltar a herdar e fixar na
 câmera um valor igual ao padrão de hoje. O `GET /api/cameras` passa a devolver o
-valor próprio separado do resolvido.
+valor próprio separado do resolvido, e o formulário a enviar só o que é próprio.
+
+Isso também fecha uma brecha da primeira parte: um formulário aberto antes de o
+padrão mudar em outra aba envia o padrão antigo, que vira um valor próprio da
+câmera.
 
 ### 6. O desenho da tela
 

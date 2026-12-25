@@ -296,3 +296,42 @@ func TestSwapDuringASend(t *testing.T) {
 		t.Errorf("state %+v, want it clean", e)
 	}
 }
+
+// TestSwapKeepsTheResult: a swap that keeps the recipients, like another
+// language, doesn't drop the result of the send in progress.
+func TestSwapKeepsTheResult(t *testing.T) {
+	old := &heldNotifier{started: make(chan struct{}), release: make(chan struct{})}
+	c := NewDispatcher([]Notifier{old}, silent())
+	done := make(chan struct{})
+	go func() {
+		c.send(context.Background(), alertOf(1))
+		close(done)
+	}()
+	<-old.started
+	c.SetNotifiers([]Notifier{&fakeNotifier{}}, false)
+	close(old.release)
+	<-done
+	if e := c.NotifierStates()[0]; e.Failures != 1 || e.FailingSince.IsZero() {
+		t.Errorf("state %+v, want the failure", e)
+	}
+}
+
+// TestOnlyOneRun: a second Run gives way to the one already sending.
+func TestOnlyOneRun(t *testing.T) {
+	arrived := make(chan Alert)
+	c := NewDispatcher([]Notifier{&fakeNotifier{arrived: arrived}}, silent())
+	ctx := t.Context()
+	go c.Run(ctx)
+	c.Receive(alertOf(1))
+	<-arrived // the first one is at it
+	second := make(chan struct{})
+	go func() {
+		c.Run(ctx)
+		close(second)
+	}()
+	select {
+	case <-second:
+	case <-time.After(5 * time.Second):
+		t.Error("two Runs at the same time")
+	}
+}

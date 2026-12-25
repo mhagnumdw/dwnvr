@@ -132,6 +132,10 @@
 
   const changed = (name: SettingName) =>
     !!back[name] || JSON.stringify(valueOf(name)) !== JSON.stringify(data?.settings[name].value);
+  // The ceiling is for a number chosen here. dwnvr.yaml has none: a value from
+  // there may be over it, and mustn't hold back the rest of the sheet.
+  const maxOf = (name: SettingName) =>
+    changed(name) && !back[name] ? data?.settings[name].range?.max : undefined;
   const changes = $derived(
     Object.fromEntries(
       (open?.names ?? []).filter(changed).map((n) => [n, back[n] ? null : valueOf(n)]),
@@ -145,7 +149,12 @@
     saveError = '';
     loss = null;
     try {
-      data = await api.saveSettings(what, confirmDelete);
+      const saved = await api.saveSettings(what, confirmDelete);
+      // Another sheet may be open by now. Its untouched fields follow what was
+      // just saved, or they would count as edits back to the old values.
+      const untouched = mine === opening ? [] : (open?.names ?? []).filter((n) => !changed(n));
+      data = saved;
+      for (const n of untouched) put(n, saved.settings[n].value);
       if (mine === opening) closeSheet();
       notify({ text: t.settings.saved });
       // The Cameras screen shows the inherited values, and its form starts from
@@ -243,7 +252,7 @@
               bind:value={draft['defaults.maxDays']}
               oninput={() => (back['defaults.maxDays'] = false)}
               min={s['defaults.maxDays'].range?.min}
-              max={s['defaults.maxDays'].range?.max}
+              max={maxOf('defaults.maxDays')}
               step="1"
               required
             />
@@ -262,7 +271,7 @@
               bind:value={draft['storage.minFreeMB']}
               oninput={() => (back['storage.minFreeMB'] = false)}
               min={s['storage.minFreeMB'].range?.min}
-              max={s['storage.minFreeMB'].range?.max}
+              max={maxOf('storage.minFreeMB')}
               step="1"
               required
             />
