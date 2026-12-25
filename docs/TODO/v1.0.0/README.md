@@ -80,8 +80,8 @@ próxima, em andamento ou concluída, com a data.
   - [x] Datas, números e plural: o mecanismo no PR #108, tela a tela nos PRs seguintes, e a conferência final em 25/12/2026, que corrigiu quatro textos com o número 1 (PR #118)
   - [x] A escolha do idioma: PR #116, em 24/12/2026
   - [x] A release da etapa: a [v0.18.0](https://github.com/mhagnumdw/dwnvr/releases/tag/v0.18.0), em 25/12/2026, com a CI da `main` verde
-- [ ] **Etapa 6 - tela de configuração global**: não começou ([configuracao-global.md](configuracao-global.md))
-  - [ ] Revisar o estudo de 07/10 com o que mudou
+- [ ] **Etapa 6 - tela de configuração global**: em andamento ([configuracao-global.md](configuracao-global.md))
+  - [x] Revisar o estudo de 07/10 com o que mudou: as [decisões](configuracao-global.md#as-decisões), em 25/12/2026
   - [ ] O arquivo da tela e a precedência sobre o `dwnvr.yaml`
   - [ ] A rota e a tela
 - [ ] **Etapa 7 - a 1.0.0**: não começou
