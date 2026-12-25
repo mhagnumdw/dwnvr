@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/fmp4"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/store"
 )
 
@@ -31,7 +32,7 @@ const maxExportSpan = 10 * time.Minute
 func (s *Server) handleDays(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	writeJSON(w, map[string]any{"cam": cam.ID, "days": cam.Days()})
@@ -64,7 +65,7 @@ func (s *Server) handleDeleteRecordings(w http.ResponseWriter, r *http.Request) 
 			return err
 		})
 		if err != nil {
-			s.fail(w, "apagando as gravações", err)
+			s.fail(w, msgDeletingRecordings, err)
 			return
 		}
 		s.log.Info("recordings deleted", "cam", id, "freed_mb", freed>>20)
@@ -78,7 +79,7 @@ func (s *Server) handleDeleteRecordings(w http.ResponseWriter, r *http.Request) 
 	// directory traversal by the same principle - existence, not sanitization.
 	orphans, err := s.store.Orphans(s.registeredIDs())
 	if err != nil {
-		s.fail(w, "listando gravações órfãs", err)
+		s.fail(w, msgListingOrphans, err)
 		return
 	}
 	for _, o := range orphans {
@@ -90,7 +91,7 @@ func (s *Server) handleDeleteRecordings(w http.ResponseWriter, r *http.Request) 
 		// boot), so Purge would have no way to know the size of what it just
 		// deleted.
 		if _, err := s.store.Camera(id).Purge(); err != nil {
-			s.fail(w, "apagando as gravações", err)
+			s.fail(w, msgDeletingRecordings, err)
 			return
 		}
 		s.store.Forget(id)
@@ -99,7 +100,7 @@ func (s *Server) handleDeleteRecordings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	writeError(w, http.StatusNotFound, "não há gravações para essa câmera")
+	writeError(w, http.StatusNotFound, msgNoRecordings.New())
 }
 
 // timelineResponse is deliberately compact: a day with 1-minute segments has
@@ -122,18 +123,18 @@ type timelineResponse struct {
 func (s *Server) handleTimeline(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	from, to, err := s.rangeParams(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 
 	entries, err := cam.Range(from, to)
 	if err != nil {
-		s.fail(w, "lendo o índice", err)
+		s.fail(w, msgReadingIndex, err)
 		return
 	}
 
@@ -208,18 +209,18 @@ type markedObject struct {
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	from, to, err := s.rangeParams(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 
 	events, err := cam.EventRange(from, to)
 	if err != nil {
-		s.fail(w, "lendo as marcas de movimento", err)
+		s.fail(w, msgReadingMotion, err)
 		return
 	}
 
@@ -240,12 +241,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleInit(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	gen := r.URL.Query().Get("g")
 	if err := validGen(gen); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	// The name is the hash of the content, so the file never changes: it can be
@@ -263,13 +264,13 @@ func (s *Server) handleInit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSegment(w http.ResponseWriter, r *http.Request) {
 	cam, entry, err := s.segmentParam(r)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		writeError(w, http.StatusNotFound, message.From(err))
 		return
 	}
 
 	f, err := os.Open(cam.SegmentPath(entry.StartMs))
 	if err != nil {
-		writeError(w, http.StatusNotFound, "segmento não encontrado")
+		writeError(w, http.StatusNotFound, msgSegmentNotFound.New())
 		return
 	}
 	defer f.Close()
@@ -289,17 +290,17 @@ func (s *Server) handleSegment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleThumb(w http.ResponseWriter, r *http.Request) {
 	cam, entry, err := s.segmentParam(r)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		writeError(w, http.StatusNotFound, message.From(err))
 		return
 	}
 	if entry.FirstFrag <= 0 {
-		writeError(w, http.StatusNotFound, "segmento sem fragmento inicial indexado")
+		writeError(w, http.StatusNotFound, msgSegmentNoFragment.New())
 		return
 	}
 
 	f, err := os.Open(cam.SegmentPath(entry.StartMs))
 	if err != nil {
-		writeError(w, http.StatusNotFound, "segmento não encontrado")
+		writeError(w, http.StatusNotFound, msgSegmentNotFound.New())
 		return
 	}
 	defer f.Close()
@@ -318,21 +319,21 @@ func (s *Server) handleThumb(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePlaylist(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	from, to, err := s.rangeParams(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	entries, err := cam.Range(from, to)
 	if err != nil {
-		s.fail(w, "lendo o índice", err)
+		s.fail(w, msgReadingIndex, err)
 		return
 	}
 	if len(entries) == 0 {
-		writeError(w, http.StatusNotFound, "nenhuma gravação no intervalo")
+		writeError(w, http.StatusNotFound, msgNoneInRange.New())
 		return
 	}
 
@@ -380,27 +381,27 @@ func (s *Server) handlePlaylist(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	from, to, err := s.rangeParams(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	if time.Duration(to-from)*time.Millisecond > maxExportSpan {
 		writeError(w, http.StatusBadRequest,
-			fmt.Sprintf("intervalo maior que o máximo de %s", maxExportSpan))
+			msgExportTooLong.With(message.Params{"minutes": int(maxExportSpan.Minutes())}))
 		return
 	}
 
 	entries, err := cam.Range(from, to)
 	if err != nil {
-		s.fail(w, "lendo o índice", err)
+		s.fail(w, msgReadingIndex, err)
 		return
 	}
 	if len(entries) == 0 {
-		writeError(w, http.StatusNotFound, "nenhuma gravação no intervalo")
+		writeError(w, http.StatusNotFound, msgNoneInRange.New())
 		return
 	}
 
@@ -411,24 +412,24 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	for _, e := range entries {
 		if e.Gen != gen {
 			writeError(w, http.StatusConflict,
-				"o intervalo atravessa uma troca de codec; exporte os trechos separadamente")
+				msgExportTwoCodecs.New())
 			return
 		}
 	}
 
 	initBytes, err := os.ReadFile(cam.InitPath(gen))
 	if err != nil {
-		s.fail(w, "lendo o init segment", err)
+		s.fail(w, msgReadingInit, err)
 		return
 	}
 	movie, err := fmp4.ParseMoov(initBytes[findMoov(initBytes):])
 	if err != nil {
-		s.fail(w, "init segment ilegível", err)
+		s.fail(w, msgInitUnreadable, err)
 		return
 	}
 	video, ok := movie.VideoTrack()
 	if !ok {
-		s.fail(w, "init sem trilha de vídeo", errors.New("no video track"))
+		s.fail(w, msgInitWithoutVideo, errors.New("no video track"))
 		return
 	}
 
@@ -516,7 +517,7 @@ func be32u(b []byte) uint32 {
 func (s *Server) camParam(r *http.Request) (*store.Camera, error) {
 	id := r.URL.Query().Get("cam")
 	if !s.knownCamera(id) {
-		return nil, fmt.Errorf("câmera %q não cadastrada", id)
+		return nil, msgCameraUnknown.With(message.Params{"camera": id})
 	}
 	return s.store.Camera(id), nil
 }
@@ -533,7 +534,7 @@ func (s *Server) segmentParam(r *http.Request) (*store.Camera, store.Entry, erro
 	}
 	t, err := strconv.ParseInt(r.URL.Query().Get("t"), 10, 64)
 	if err != nil {
-		return nil, store.Entry{}, errors.New("parâmetro t inválido")
+		return nil, store.Entry{}, msgParamInvalid.With(message.Params{"name": "t"})
 	}
 
 	e, ok, err := cam.Entry(t)
@@ -541,7 +542,7 @@ func (s *Server) segmentParam(r *http.Request) (*store.Camera, store.Entry, erro
 		return nil, store.Entry{}, err
 	}
 	if !ok {
-		return nil, store.Entry{}, errors.New("segmento não encontrado no índice")
+		return nil, store.Entry{}, msgSegmentNotInIndex.New()
 	}
 	return cam, e, nil
 }
@@ -553,19 +554,19 @@ func (s *Server) rangeParams(r *http.Request) (from, to int64, err error) {
 	if day := q.Get("day"); day != "" {
 		d, perr := time.ParseInLocation(store.DayLayout, day, time.Local)
 		if perr != nil {
-			return 0, 0, errors.New("parâmetro day inválido (use AAAA-MM-DD)")
+			return 0, 0, msgParamDay.New()
 		}
 		return d.UnixMilli(), d.AddDate(0, 0, 1).UnixMilli(), nil
 	}
 
 	if from, err = strconv.ParseInt(q.Get("from"), 10, 64); err != nil {
-		return 0, 0, errors.New("parâmetro from inválido")
+		return 0, 0, msgParamInvalid.With(message.Params{"name": "from"})
 	}
 	if to, err = strconv.ParseInt(q.Get("to"), 10, 64); err != nil {
-		return 0, 0, errors.New("parâmetro to inválido")
+		return 0, 0, msgParamInvalid.With(message.Params{"name": "to"})
 	}
 	if to <= from {
-		return 0, 0, errors.New("to precisa ser maior que from")
+		return 0, 0, msgRangeBackwards.New()
 	}
 	return from, to, nil
 }
@@ -585,10 +586,10 @@ var genPattern = regexp.MustCompile(`^[0-9a-f]{1,32}$`)
 // extra.
 func validGen(gen string) error {
 	if gen == "" {
-		return errors.New("parâmetro g obrigatório")
+		return msgParamMissing.With(message.Params{"name": "g"})
 	}
 	if !genPattern.MatchString(gen) {
-		return errors.New("parâmetro g inválido")
+		return msgParamInvalid.With(message.Params{"name": "g"})
 	}
 	return nil
 }

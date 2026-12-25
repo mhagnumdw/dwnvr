@@ -12,7 +12,59 @@ Conventions that apply to everything:
   error, not an empty response. The id has no path (`/`, `\`, `:`) and no
   comma, which separates the ids in lists (`cams=a,b`): `POST /api/cameras`
   rejects it with `400`.
-- Errors come as HTTP 4xx with the message as text.
+- Errors come as HTTP 4xx or 5xx, with the message in the JSON (see
+  [Errors](#errors)).
+
+## Errors
+
+The server has no language: it says each thing with a code, and whoever shows it
+picks the words.
+
+```json
+// POST /api/account/password -> 400
+{
+  "error": "the password needs at least 8 characters",
+  "code": "passwordTooShort",
+  "params": { "min": 8 }
+}
+```
+
+- `code` says what happened, and is what a program should look at.
+- `params` are the values of that message, and only come when it has any.
+- `error` is the sentence in English, with the values already in it, for whoever
+  reads the response directly. Its wording may change; the `code` doesn't.
+
+A parameter may be another message, in the same format, or a list of them. It is
+how the reason comes inside what it explains, and how a camera that wasn't saved
+brings everything that is wrong with it (`cameraRejected`, with `problems`):
+
+```json
+// POST /api/email/test -> 502
+{
+  "error": "the e-mail didn't go: the server refused the login: 535 5.7.8 Username and Password not accepted",
+  "code": "emailNotSent",
+  "params": {
+    "reason": {
+      "error": "the server refused the login: 535 5.7.8 Username and Password not accepted",
+      "code": "smtpLoginRefused",
+      "params": { "reason": { "error": "535 5.7.8 Username and Password not accepted" } }
+    }
+  }
+}
+```
+
+An `error` **without a `code`** is what somebody else said, passed on as it came:
+the e-mail server, go2rtc, the network.
+
+The same three fields show up outside the error responses, wherever the server
+explains something: the warnings of `/api/health`, the probes of
+`/api/health/server` and the reason e-mail is off. There they come next to the
+other fields of what they explain, like the `since` of an outage.
+
+The codes are in the `messages.go` of each package in
+[`internal/`](../internal/), with the text and the parameters of each one. The
+translations are in the `server` section of the catalogs, in
+[`web/src/lib/i18n/`](../web/src/lib/i18n/).
 
 ## Session
 
@@ -73,7 +125,7 @@ username. The owner has no e-mail and signs in only by username, which in
 `dwnvr.yaml` may contain `@`: theirs counts before any e-mail is looked up. An
 e-mail that matches nobody, including one repeated in a hand-edited
 `users.json`, is answered like a wrong password: `401` with
-`{"error": "usuário ou senha inválidos"}`.
+`{"error": "invalid username or password", "code": "wrongLogin"}`.
 
 Every attempt costs one password computation of 0.77 s on an Orange Pi Zero 3
 (PBKDF2-SHA256, 600,000 iterations), one at a time in the whole process: a few
@@ -86,8 +138,8 @@ Each address has an attempt limit, on by default and turned off with
 `server.loginAttemptsPerMinute: 0` (see
 [Login attempt limit](configuration.md#login-attempt-limit)).
 Past it, the response is `429`, before any password computation, with the
-`Retry-After` in seconds and the same number in the error, as in
-`{"error": "muitas tentativas; tente de novo em 30 s"}`. The number is what
+`Retry-After` in seconds and the same number in the error (`tooManyAttempts`,
+with `"params": {"seconds": 30}`). The number is what
 remains until the next attempt gets through: it depends on
 `loginAttemptsPerMinute` and shrinks over time. An attempt refused this way
 doesn't count: insisting during the wait doesn't stretch it.
@@ -189,7 +241,7 @@ server, and the response brings the camera with them. An invalid area rejects
 the whole save with `400` and the reason, like the other fields:
 
 ```text
-areas[1] "Garagem" fora do aceito: use de 3 a 20 pontos, com as coordenadas de 0 a 1
+areas[1] "Garagem" not accepted: use from 3 to 20 points, with the coordinates from 0 to 1
 ```
 
 The `alert` points to the areas by `id`, and one the camera doesn't have also
@@ -197,13 +249,13 @@ rejects the save. That is why the screen takes the area out of the alert before
 deleting it:
 
 ```text
-alert.areas[0] "sumiu" fora do aceito: use o id de uma área desta câmera
+alert.areas[0] "sumiu" not accepted: use the id of an area of this camera
 ```
 
 An alert schedule that crosses midnight is rejected the same way:
 
 ```text
-alert.schedules[0].to "06:00" fora do aceito: use uma hora depois do from 22:00; a noite são dois horários, até 23:59 e a partir de 00:00
+alert.schedules[0].to "06:00" not accepted: use a time after the from 22:00; the night is two schedules, one until 23:59 and another from 00:00
 ```
 
 The format of `areas` and `alert` is in
@@ -270,7 +322,13 @@ from `alerts.email.to` and `smtp`, and `smtpError`, the reason the `smtp`
 section was rejected at boot:
 
 ```json
-"alertEmail": { "missing": ["smtp"], "smtpError": "smtp.from vazio" }
+"alertEmail": {
+  "missing": ["smtp"],
+  "smtpError": {
+    "error": "smtp.from empty, and smtp.username isn't an e-mail address: set the sender in smtp.from",
+    "code": "smtpFromEmpty"
+  }
+}
 ```
 
 go2rtc only reads `go2rtc.yaml` when it starts. When the file says one thing
@@ -471,7 +529,12 @@ alerts, and then without the `total`. Without a problem, they don't come.
 
 ```json
 "alerts": {
-  "warnings": ["falta a seção smtp, e sem ela a lista alerts.email.to não recebe nada"]
+  "warnings": [
+    {
+      "error": "the smtp section is missing, and without it the alerts.email.to list gets nothing",
+      "code": "alertsWithoutSmtp"
+    }
+  ]
 }
 ```
 
@@ -484,7 +547,11 @@ A `dwnvr.yaml` `smtp` section with a problem leaves e-mail off (see
 the Avisos card and the bell. Without a problem, the field doesn't come.
 
 ```json
-"smtp": { "error": "smtp.security \"ssl\" fora do aceito: use starttls, tls ou none" }
+"smtp": {
+  "error": "smtp.security \"ssl\" not accepted: use starttls, tls or none",
+  "code": "valueUnknown",
+  "params": { "field": "smtp.security", "value": "ssl", "accepted": ["starttls", "tls", "none"] }
+}
 ```
 
 A `users.json` with a problem also becomes a warning, only with authentication
@@ -497,15 +564,20 @@ doesn't come.
 
 ```json
 "users": {
-  "warnings": ["usuário \"ana\": o e-mail \"casa@exemplo.com\" é o mesmo de \"maria\", e nenhum dos dois entra pelo e-mail"]
+  "warnings": [
+    {
+      "error": "user \"ana\": the e-mail \"casa@exemplo.com\" is the same as \"maria\"'s, and neither of them signs in by e-mail",
+      "code": "userEntryEmailTwice",
+      "params": { "username": "ana", "email": "casa@exemplo.com", "other": "maria" }
+    }
+  ]
 }
 ```
 
 `POST /api/email/test` returns `{"sentTo": "..."}`. An empty address, one with a
 name, or more than one is `400`; with e-mail off, `409` with the reason. If the
-e-mail server refuses, it is `502`, with its response as it came, such as
-`o e-mail não foi: o servidor recusou o login: 535 5.7.8 Username and Password
-not accepted`. Delivered to the server is not delivered to the inbox: spam and
+e-mail server refuses, it is `502`, with its response as it came (the example is
+in [Errors](#errors)). Delivered to the server is not delivered to the inbox: spam and
 a full inbox dwnvr doesn't see.
 
 The `uptime` of `/api/health` is in **seconds** (`appSeconds`,
@@ -909,13 +981,18 @@ equal to the owner's, and an empty name, are `400` with the reason; a person
 who doesn't exist is `404`.
 
 The rejection from create and from change e-mail comes field by field in
-`fields`, with the first one, in screen order, also in the usual `error`:
+`fields`, one message per field, with the first one, in screen order, also in the
+response itself:
 
 ```json
 // POST /api/users -> 400
 {
-  "error": "já existe alguém com este usuário",
-  "fields": { "username": "já existe alguém com este usuário", "email": "já existe alguém com este e-mail" }
+  "error": "someone already has this username",
+  "code": "usernameTaken",
+  "fields": {
+    "username": { "error": "someone already has this username", "code": "usernameTaken" },
+    "email": { "error": "someone already has this e-mail", "code": "emailTaken" }
+  }
 }
 ```
 

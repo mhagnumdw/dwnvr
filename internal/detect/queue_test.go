@@ -253,7 +253,7 @@ func TestQueueReportsOutageSince(t *testing.T) {
 			if err == nil {
 				return e == nil
 			}
-			return e != nil && e.Err == err.Error()
+			return e != nil && e.Text == err.Error()
 		})
 	}
 
@@ -279,11 +279,11 @@ func TestQueueFailureReason(t *testing.T) {
 		want string
 	}{
 		{&url.Error{Op: "Post", URL: "http://dwnvr-detect:8480/detect?minScore=0.2", Err: refused}, refused.Error()},
-		{&url.Error{Op: "Post", URL: "http://dwnvr-detect:8480/detect", Err: context.DeadlineExceeded}, "não respondeu em 60 s"},
+		{&url.Error{Op: "Post", URL: "http://dwnvr-detect:8480/detect", Err: context.DeadlineExceeded}, "didn't answer in 60 s"},
 		{errors.New("sidecar answered HTTP 500: failed"), "sidecar answered HTTP 500: failed"},
 	}
 	for _, tt := range tests {
-		if got := f.reason(tt.err); got != tt.want {
+		if got := f.reason(tt.err); got.Text != tt.want {
 			t.Errorf("reason(%v) = %q, want %q", tt.err, got, tt.want)
 		}
 	}

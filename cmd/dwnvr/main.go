@@ -75,12 +75,12 @@ func run(log *slog.Logger, cfgPath string) error {
 		return err
 	}
 	warnConfig(log, cfgPath, warnings)
-	if cfg.SMTP.Problem != "" {
+	if cfg.SMTP.Problem != nil {
 		log.Warn("e-mail off: the smtp section of dwnvr.yaml is unusable until it is fixed",
-			"file", cfgPath, "problem", cfg.SMTP.Problem)
+			"file", cfgPath, "problem", cfg.SMTP.Problem.Text)
 	}
 	for _, a := range cfg.Alerts.Email.Warnings {
-		log.Warn("e-mail alerts: "+a, "file", cfgPath)
+		log.Warn("e-mail alerts: "+a.Text, "file", cfgPath)
 	}
 	cams, warnings, err := cfg.LoadCameras()
 	if err != nil {
@@ -141,7 +141,7 @@ func run(log *slog.Logger, cfgPath string) error {
 		log.Error("unreadable user registry; only the owner from dwnvr.yaml logs in until it is fixed", "err", err)
 	}
 	for _, a := range registryWarnings {
-		log.Warn("user registry: "+a, "file", cfg.UsersPath())
+		log.Warn("user registry: "+a.Text, "file", cfg.UsersPath())
 	}
 	if !cfg.Server.AuthEnabled() && registry.Count() > 0 {
 		log.Warn("authentication off: the registry users were ignored",
@@ -235,8 +235,7 @@ func warnConfig(log *slog.Logger, file string, warnings []config.Warning) {
 		if a.Camera != "" {
 			attrs = append(attrs, "cam", a.Camera)
 		}
-		attrs = append(attrs, "field", a.Field, "value", a.Value,
-			"accepted", a.Accepted, "using", a.InEffect)
+		attrs = append(attrs, "problem", a.Problem.Text, "using", a.InEffect)
 		log.Warn("value out of range in the configuration; the default applies until it is fixed", attrs...)
 	}
 }

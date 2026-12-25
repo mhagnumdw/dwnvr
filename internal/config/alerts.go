@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/mhagnumdw/dwnvr/internal/detect"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // CameraAlert says when a detection from this camera becomes an alert. The
@@ -78,20 +79,21 @@ func checkAlert(cam Camera, av *[]Warning) *CameraAlert {
 	if cam.Alert == nil {
 		return nil
 	}
+	const alertOff = "the alert is off"
 	al := *cam.Alert
-	reject := func(field string, value any, accepted, inEffect string) {
-		*av = append(*av, Warning{Camera: cam.ID, Field: field, Value: value, Accepted: accepted, InEffect: inEffect})
+	reject := func(problem *message.Message, inEffect string) {
+		*av = append(*av, Warning{Camera: cam.ID, Problem: problem, InEffect: inEffect})
 	}
 
 	families := make([]detect.Family, 0, len(al.Families))
 	for i, f := range al.Families {
+		p := message.Params{"field": fmt.Sprintf("alert.families[%d]", i), "value": f}
 		switch {
 		case !slices.Contains(detect.Families, f):
-			reject(fmt.Sprintf("alert.families[%d]", i), fmt.Sprintf("%q", f),
-				"uma família: "+acceptedFamilies(), "a família fica de fora do alerta")
+			p["accepted"] = familyNames()
+			reject(msgAlertFamilyUnknown.With(p), "the family is left out of the alert")
 		case slices.Contains(families, f):
-			reject(fmt.Sprintf("alert.families[%d]", i), fmt.Sprintf("%q", f),
-				"uma família que não se repita no alerta", "a família conta uma vez")
+			reject(msgAlertFamilyRepeated.With(p), "the family counts once")
 		default:
 			families = append(families, f)
 		}
@@ -99,13 +101,12 @@ func checkAlert(cam Camera, av *[]Warning) *CameraAlert {
 
 	areas := make([]string, 0, len(al.Areas))
 	for i, id := range al.Areas {
+		p := message.Params{"field": fmt.Sprintf("alert.areas[%d]", i), "value": id}
 		switch {
 		case !slices.ContainsFunc(cam.Areas, func(a Area) bool { return a.ID == id }):
-			reject(fmt.Sprintf("alert.areas[%d]", i), fmt.Sprintf("%q", id),
-				"o id de uma área desta câmera", "a área fica de fora do alerta")
+			reject(msgAlertAreaUnknown.With(p), "the area is left out of the alert")
 		case slices.Contains(areas, id):
-			reject(fmt.Sprintf("alert.areas[%d]", i), fmt.Sprintf("%q", id),
-				"uma área que não se repita no alerta", "a área conta uma vez")
+			reject(msgAlertAreaRepeated.With(p), "the area counts once")
 		default:
 			areas = append(areas, id)
 		}
@@ -114,20 +115,15 @@ func checkAlert(cam Camera, av *[]Warning) *CameraAlert {
 	schedules, schedulesChanged := checkSchedules(al.Schedules, reject)
 
 	if al.Enabled && len(families) == 0 {
-		reject("alert.families", "vazio", "pelo menos uma família com o alerta ligado",
-			"o alerta fica desligado")
+		reject(msgAlertFamiliesEmpty.With(message.Params{"field": "alert.families"}), alertOff)
 		al.Enabled = false
 	}
 	if al.Enabled && len(al.Areas) > 0 && len(areas) == 0 {
-		reject("alert.areas", "sem nenhuma área que exista",
-			"pelo menos uma área da câmera, ou nenhuma para a imagem inteira",
-			"o alerta fica desligado")
+		reject(msgAlertAreasGone.With(message.Params{"field": "alert.areas"}), alertOff)
 		al.Enabled = false
 	}
 	if al.Enabled && len(al.Schedules) > 0 && len(schedules) == 0 {
-		reject("alert.schedules", "sem nenhum horário que valha",
-			"pelo menos um horário válido, ou nenhum para valer a qualquer hora",
-			"o alerta fica desligado")
+		reject(msgAlertSchedulesInvalid.With(message.Params{"field": "alert.schedules"}), alertOff)
 		al.Enabled = false
 	}
 
@@ -151,9 +147,9 @@ func checkAlert(cam Camera, av *[]Warning) *CameraAlert {
 // dropped whole. A repeated day counts once, and overlapping schedules apply
 // as their union. The input slices don't change: the repeated day comes out
 // in a copy.
-func checkSchedules(in []AlertSchedule, reject func(field string, value any, accepted, inEffect string)) (
+func checkSchedules(in []AlertSchedule, reject func(problem *message.Message, inEffect string)) (
 	[]AlertSchedule, bool) {
-	const droppedNote = "o horário fica de fora do alerta"
+	const droppedNote = "the schedule is left out of the alert"
 	schedules := make([]AlertSchedule, 0, len(in))
 	changed := false
 	for i, h := range in {
@@ -163,27 +159,26 @@ func checkSchedules(in []AlertSchedule, reject func(field string, value any, acc
 		outOfWeek := slices.IndexFunc(h.Days, func(d time.Weekday) bool { return d < time.Sunday || d > time.Saturday })
 		switch {
 		case len(schedules) >= MaxAlertSchedules:
-			reject(field, fmt.Sprintf("%s até %s", h.From, h.To),
-				fmt.Sprintf("até %d horários por câmera", MaxAlertSchedules), droppedNote)
+			reject(msgAlertSchedulesTooMany.With(message.Params{
+				"field": field, "from": h.From, "to": h.To, "max": MaxAlertSchedules}), droppedNote)
 		case len(h.Days) == 0:
-			reject(field+".days", "vazio", "pelo menos um dia, de 0 (domingo) a 6 (sábado)", droppedNote)
+			reject(msgAlertScheduleNoDays.With(message.Params{"field": field + ".days"}), droppedNote)
 		case outOfWeek >= 0:
-			reject(fmt.Sprintf("%s.days[%d]", field, outOfWeek), int(h.Days[outOfWeek]),
-				"um dia de 0 (domingo) a 6 (sábado)", droppedNote)
+			reject(msgAlertScheduleDay.With(message.Params{
+				"field": fmt.Sprintf("%s.days[%d]", field, outOfWeek), "value": int(h.Days[outOfWeek])}), droppedNote)
 		case !fromOk:
-			reject(field+".from", fmt.Sprintf("%q", h.From), "uma hora HH:MM, de 00:00 a 23:59", droppedNote)
+			reject(msgAlertScheduleTime.With(message.Params{"field": field + ".from", "value": h.From}), droppedNote)
 		case !toOk:
-			reject(field+".to", fmt.Sprintf("%q", h.To), "uma hora HH:MM, de 00:00 a 23:59", droppedNote)
+			reject(msgAlertScheduleTime.With(message.Params{"field": field + ".to", "value": h.To}), droppedNote)
 		case toMin <= fromMin:
-			reject(field+".to", fmt.Sprintf("%q", h.To),
-				fmt.Sprintf("uma hora depois do from %s; a noite são dois horários, até 23:59 e a partir de 00:00",
-					h.From), droppedNote)
+			reject(msgAlertScheduleEndsFirst.With(message.Params{
+				"field": field + ".to", "value": h.To, "from": h.From}), droppedNote)
 		default:
 			days := make([]time.Weekday, 0, len(h.Days))
 			for j, d := range h.Days {
 				if slices.Contains(days, d) {
-					reject(fmt.Sprintf("%s.days[%d]", field, j), int(d),
-						"um dia que não se repita no horário", "o dia conta uma vez")
+					reject(msgAlertScheduleDayTwice.With(message.Params{
+						"field": fmt.Sprintf("%s.days[%d]", field, j), "value": int(d)}), "the day counts once")
 					continue
 				}
 				days = append(days, d)
@@ -201,12 +196,12 @@ func checkSchedules(in []AlertSchedule, reject func(field string, value any, acc
 	return schedules, changed
 }
 
-func acceptedFamilies() string {
+func familyNames() []string {
 	names := make([]string, len(detect.Families))
 	for i, f := range detect.Families {
 		names[i] = string(f)
 	}
-	return strings.Join(names, ", ")
+	return names
 }
 
 // Alerts is the alerts section of dwnvr.yaml: where the alert of every camera
@@ -227,8 +222,8 @@ func (a *Alerts) UnmarshalYAML(n *yaml.Node) error {
 		} `yaml:"email"`
 	}
 	if err := n.Decode(&raw); err != nil {
-		a.Email.Warnings = append(a.Email.Warnings, fmt.Sprintf(
-			"a seção alerts (linha %d) não está no formato esperado, e nenhum e-mail de alerta sai", n.Line))
+		a.Email.Warnings = append(a.Email.Warnings,
+			msgAlertsUnreadable.With(message.Params{"line": n.Line}))
 		return nil
 	}
 	to := &raw.Email.To
@@ -240,15 +235,15 @@ func (a *Alerts) UnmarshalYAML(n *yaml.Node) error {
 	case to.Kind == yaml.SequenceNode:
 		for _, item := range to.Content {
 			if item.Kind != yaml.ScalarNode {
-				a.Email.Warnings = append(a.Email.Warnings, fmt.Sprintf(
-					"alerts.email.to tem na linha %d um item que não é endereço de e-mail, e ele ficou de fora da lista", item.Line))
+				a.Email.Warnings = append(a.Email.Warnings,
+					msgAlertsItemUnreadable.With(message.Params{"line": item.Line}))
 				continue
 			}
 			a.Email.To = append(a.Email.To, item.Value)
 		}
 	default:
-		a.Email.Warnings = append(a.Email.Warnings, fmt.Sprintf(
-			"alerts.email.to (linha %d) precisa ser um endereço ou uma lista de endereços, e nenhum e-mail de alerta sai", to.Line))
+		a.Email.Warnings = append(a.Email.Warnings,
+			msgAlertsListUnreadable.With(message.Params{"line": to.Line}))
 	}
 	return nil
 }
@@ -263,22 +258,21 @@ type AlertsEmail struct {
 	// Warnings are the section's problems, which don't block boot: a section
 	// or list that can't be read, an address left out of the list, and a list
 	// without the smtp section. They go to the log and to the Warnings card in
-	// Diagnostics, in pt-BR until i18n.
-	Warnings []string `yaml:"-"`
+	// Diagnostics.
+	Warnings []*message.Message `yaml:"-"`
 }
 
 // check removes from To what isn't an address and the duplicates, and says
 // what it removed. The rule is the one for a user's e-mail
 // (users.ValidateEmail): the bare address, no name in front. One wrong
 // address doesn't silence the others.
-func (e *AlertsEmail) check(smtp SMTP) []string {
-	var warnings []string
+func (e *AlertsEmail) check(smtp SMTP) []*message.Message {
+	var warnings []*message.Message
 	var to []string
 	for _, p := range e.To {
 		p = strings.TrimSpace(p)
 		if a, err := mail.ParseAddress(p); err != nil || a.Address != p {
-			warnings = append(warnings, fmt.Sprintf(
-				"alerts.email.to %q não é um endereço de e-mail e ficou de fora da lista", p))
+			warnings = append(warnings, msgAlertsAddressInvalid.With(message.Params{"value": p}))
 			continue
 		}
 		// The same address twice would get two copies of the message.
@@ -289,7 +283,7 @@ func (e *AlertsEmail) check(smtp SMTP) []string {
 	e.To = to
 	// A rejected smtp section already has its own warning, with the reason.
 	if len(to) > 0 && smtp.Host == "" {
-		warnings = append(warnings, "falta a seção smtp, e sem ela a lista alerts.email.to não recebe nada")
+		warnings = append(warnings, msgAlertsWithoutSMTP.New())
 	}
 	return warnings
 }

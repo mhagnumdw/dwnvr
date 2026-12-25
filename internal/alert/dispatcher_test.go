@@ -201,7 +201,7 @@ func TestFailingNotifier(t *testing.T) {
 	queue()
 	e := state(func(e NotifierState) bool { return e.Failures == 1 })
 	since := e.FailingSince
-	if since.IsZero() || !e.Last.Equal(since) || e.Err != "password rejected" || e.Name != "test" {
+	if since.IsZero() || !e.Last.Equal(since) || e.Err.Error() != "password rejected" || e.Name != "test" {
 		t.Errorf("state %+v", e)
 	}
 
@@ -221,7 +221,7 @@ func TestFailingNotifier(t *testing.T) {
 	c.Receive(alertOf(3))
 	queue()
 	e = state(func(e NotifierState) bool { return e.Sent == 1 })
-	if !e.FailingSince.IsZero() || e.Err != "" || e.Failures != 2 || e.Last.IsZero() {
+	if !e.FailingSince.IsZero() || e.Err != nil || e.Failures != 2 || e.Last.IsZero() {
 		t.Errorf("after the successful send: %+v", e)
 	}
 

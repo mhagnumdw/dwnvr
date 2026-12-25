@@ -17,6 +17,7 @@ import {
 } from './api.ts';
 import { bytes, duration, timezoneClock } from './format.ts';
 import { language, t } from './i18n/language.ts';
+import { serverError } from './server-text.ts';
 import type { CardGroup, CardItem } from './browser.ts';
 
 // Above this most ARM SoCs start throttling the frequency to cool down, and the
@@ -197,7 +198,7 @@ function storage(s: Server['storage']) {
   const e = s.write;
   items.push({
     label: t.serverInfo.writeTest,
-    value: e.ok ? t.serverInfo.writeOk(num(e.ms)) : (e.error ?? t.serverInfo.writeFailed),
+    value: e.ok ? t.serverInfo.writeOk(num(e.ms)) : (serverError(e) ?? t.serverInfo.writeFailed),
     alert: !e.ok || e.ms >= SLOW_WRITE_MS,
   });
   return items;
@@ -207,7 +208,9 @@ function go2rtc(g: Server['go2rtc']) {
   const items: CardItem[] = [
     {
       label: t.serverInfo.responds,
-      value: g.ok ? t.serverInfo.respondsIn(num(g.ms)) : t.serverInfo.noResponse(g.error ?? '?'),
+      value: g.ok
+        ? t.serverInfo.respondsIn(num(g.ms))
+        : t.serverInfo.noResponse(serverError(g) ?? '?'),
       alert: !g.ok,
     },
   ];
@@ -220,7 +223,9 @@ function detector(d: NonNullable<Server['detector']>) {
   const items: CardItem[] = [
     {
       label: t.serverInfo.responds,
-      value: d.ok ? t.serverInfo.respondsIn(num(d.ms)) : t.serverInfo.noResponse(d.error ?? '?'),
+      value: d.ok
+        ? t.serverInfo.respondsIn(num(d.ms))
+        : t.serverInfo.noResponse(serverError(d) ?? '?'),
       alert: !d.ok,
     },
   ];
@@ -246,8 +251,9 @@ function security(s: string | undefined) {
 // smtp is the smtp section as it ended up in effect; if rejected, only the
 // reason. The real check is the test email, right below in the card.
 function smtp(s: NonNullable<Server['smtp']>): CardItem[] {
-  if (s.error)
-    return [{ label: t.serverInfo.status, value: t.serverInfo.emailOff(s.error), alert: true }];
+  const problem = serverError(s);
+  if (problem)
+    return [{ label: t.serverInfo.status, value: t.serverInfo.emailOff(problem), alert: true }];
   return [
     { label: t.serverInfo.server, value: `${s.host ?? '?'}:${s.port ?? '?'}` },
     { label: t.serverInfo.security, value: security(s.security) },
@@ -260,13 +266,14 @@ function smtp(s: NonNullable<Server['smtp']>): CardItem[] {
 function middle(m: AlertNotifier, offsetSeconds: number): CardItem[] {
   const ms = m.last ? Date.parse(m.last) : NaN;
   const at = isNaN(ms) ? '' : timezoneClock(ms, offsetSeconds);
+  const problem = serverError(m);
   return [
     { label: t.serverInfo.sent, value: num(m.sent) },
     { label: t.serverInfo.failures, value: num(m.failures) },
     !at
       ? { label: t.serverInfo.lastSend, value: t.serverInfo.noneYet }
-      : m.error
-        ? { label: t.serverInfo.lastSend, value: t.serverInfo.sendFailed(at, m.error), alert: true }
+      : problem
+        ? { label: t.serverInfo.lastSend, value: t.serverInfo.sendFailed(at, problem), alert: true }
         : { label: t.serverInfo.lastSend, value: t.serverInfo.sendOk(at) },
   ];
 }

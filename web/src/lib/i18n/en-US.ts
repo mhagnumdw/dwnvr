@@ -4,6 +4,9 @@
 
 import type { Catalog } from './pt-BR.ts';
 
+const options = new Intl.ListFormat('en-US', { type: 'disjunction' });
+const anyOf = (list: string[]) => options.format(list);
+
 const enUS: Catalog = {
   common: {
     loading: 'loading…',
@@ -630,6 +633,232 @@ const enUS: Catalog = {
     sessionExpired: 'session expired',
     httpStatus: (status) => `the server answered ${status}`,
     wrongLogin: 'wrong username or password',
+  },
+
+  // What the server says, by the `code` of the message (docs/api.md, §Errors).
+  // `serverText` (lib/server-text.ts) picks the entry and hands it the `params`,
+  // with any message inside them already in words. A Go test checks that every
+  // code is here, with the same parameters.
+  server: {
+    // Any route.
+    invalidBody: 'invalid body',
+    notAuthenticated: 'not authenticated',
+    adminOnly: 'administrator only',
+    uiUnavailable: 'UI unavailable',
+    webSocketOnly: 'expected a websocket',
+    // The parameters of the URL.
+    parameterMissing: ({ name }) => `missing parameter ${name}`,
+    parameterInvalid: ({ name }) => `invalid parameter ${name}`,
+    parameterDay: 'invalid parameter day (use YYYY-MM-DD)',
+    parameterLimit: ({ max }) => `invalid parameter limit (from 1 to ${max})`,
+    parameterAlert: 'invalid parameter alert (only alert=1)',
+    parameterRuleWithoutArea: 'parameter rule without area',
+    parameterAreas: ({ item }) => `invalid parameter areas: "${item}" isn't <camera>/<id>`,
+    parameterAreaFormat: 'invalid parameter area: use <camera>:<x>,<y>,<x>,<y> and so on',
+    parameterAreaPairs: 'invalid parameter area: X and Y go in pairs',
+    parameterAreaValues: ({ x, y }) =>
+      `invalid parameter area: "${x}","${y}" aren't thousandths from 0 to 1000`,
+    parameterAreaPoints: ({ reason }) => `invalid parameter area: ${reason}`,
+    beforeAndAfter: 'use before or after, not both',
+    rangeBackwards: 'to has to be greater than from',
+    familyUnknown: ({ family }) => `unknown family "${family}"`,
+    areaCameraUnknown: ({ camera }) => `camera "${camera}" of the area not registered`,
+    areaNotInCamera: ({ camera, area }) => `camera "${camera}" has no area "${area}"`,
+    areaBroken: ({ area, camera, reason }) => `area "${area}" of camera "${camera}": ${reason}`,
+    areaTooFewPoints: ({ min, count }) => `the area needs at least ${min} points, got ${count}`,
+    areaTooManyPoints: ({ max, count }) => `the area takes up to ${max} points, got ${count}`,
+    areaPointOutside: ({ position, x, y }) =>
+      `point ${position} (${x}, ${y}) is outside the frame: the coordinates go from 0 to 1`,
+    ruleUnknown: ({ rule }) => `unknown area rule: "${rule}"`,
+    // Login and people.
+    wrongLogin: 'invalid username or password',
+    tooManyAttempts: ({ seconds }) => `too many attempts; try again in ${seconds} s`,
+    authOff: 'authentication is off: set server.username and server.password in dwnvr.yaml',
+    ownerPasswordInYaml: "the owner's password lives in dwnvr.yaml, and is changed there",
+    inviteMalformed: 'invalid link: send the link as the screen shows it',
+    inviteOfSomeoneElse: "the link isn't this person's",
+    inviteInvalid: 'link expired or already used: ask the administrator for another one',
+    personWithoutEmail: ({ name }) => `${name} has no e-mail registered`,
+    userNotFound: 'user not found',
+    usernameEmpty: 'empty username',
+    usernameTooLong: ({ max }) => `username longer than ${max} characters`,
+    usernameFormat: 'a username only takes lowercase letters, digits, dot, _ and -',
+    usernameOfOwner: "this is the owner's username, from dwnvr.yaml",
+    usernameTaken: 'someone already has this username',
+    nameEmpty: 'empty name',
+    nameTooLong: ({ max }) => `name longer than ${max} characters`,
+    nameControlChar: 'name with a control character',
+    emailTooLong: ({ max }) => `e-mail longer than ${max} characters`,
+    emailTaken: 'someone already has this e-mail',
+    emailInvalid: 'invalid e-mail: write only the address, like someone@example.com',
+    passwordTooShort: ({ min }) => `the password needs at least ${min} characters`,
+    passwordTooLong: ({ max }) => `the password is longer than ${max} characters`,
+    passwordWrong: "the current password doesn't match",
+    passwordChangedMeanwhile: 'the password changed in the meantime: sign in again',
+    avatarNotFound: 'photo not found',
+    avatarTooLarge: ({ maxKB }) => `the photo is over ${maxKB} KB`,
+    avatarNotJpeg: "the photo isn't a readable JPEG",
+    avatarShape: ({ sidePx }) => `the photo has to be square, up to ${sidePx} pixels`,
+    // The entries of users.json that aren't valid.
+    userEntryIgnored: ({ position, username, reason }) =>
+      `user #${position} ("${username}") ignored: ${reason}`,
+    userEntryOfOwner: "it's the same username as the owner's, from dwnvr.yaml",
+    userEntryRepeated: 'repeated; the first entry is the one that counts',
+    userEntryRole: ({ role }) => `unknown role "${role}"`,
+    userEntryEmail: ({ username, email }) =>
+      `user "${username}": e-mail "${email}" ignored, the person has no e-mail`,
+    userEntryEmailTwice: ({ username, email, other }) =>
+      `user "${username}": the e-mail "${email}" is the same as "${other}"'s, and neither of them signs in by e-mail`,
+    // What the server was doing when it broke; the error goes only to its log.
+    creatingUser: 'creating the user',
+    checkingUser: 'checking the new user',
+    removingUser: 'removing the user',
+    creatingLink: 'generating the new link',
+    checkingLink: 'checking the link',
+    changingEmail: 'changing the e-mail',
+    checkingEmail: 'checking the e-mail',
+    changingName: 'changing the name',
+    passwordChanging: 'changing the password',
+    passwordSetting: 'setting the password',
+    openingSessionAfterChange: 'opening the session of who just changed the password',
+    openingSessionAfterInvite: 'opening the session of who just set the password',
+    savingAvatar: 'storing the photo',
+    removingAvatar: 'removing the photo',
+    openingAvatar: 'opening the photo',
+    savingCameras: 'writing cameras.json',
+    readingCameraIndex: "reading the camera's index",
+    deletingRecordings: 'deleting the recordings',
+    listingOrphans: 'listing orphan recordings',
+    readingIndex: 'reading the index',
+    readingInit: 'reading the init segment',
+    initUnreadable: 'unreadable init segment',
+    initWithoutVideo: 'init without a video track',
+    readingMotionMarks: 'reading the motion marks',
+    readingDetections: 'reading the detections',
+    readingDetectionDays: 'reading the days with detections',
+    openingFrame: 'opening the frame',
+    // Sending e-mail. `reason` is another of these, or what the e-mail server answered.
+    emailNotSetUp:
+      'e-mail is off: set up the smtp section of dwnvr.yaml (see docs/configuration.md)',
+    emailOff: ({ reason }) => `e-mail is off: ${reason}`,
+    emailNotSent: ({ reason }) => `the e-mail didn't go: ${reason}`,
+    smtpTimeout: ({ address, timeout, reason }) =>
+      `the server ${address} didn't answer in ${timeout}: ${reason}`,
+    smtpConnect: ({ address, reason }) => `connecting to ${address}: ${reason}`,
+    smtpTls: ({ address, reason }) => `opening TLS with ${address}: ${reason}`,
+    smtpGreeting: ({ address, reason }) => `talking to ${address}: ${reason}`,
+    smtpNoStartTls: ({ address }) =>
+      `${address} doesn't offer STARTTLS: nothing was sent, not even the password`,
+    smtpNoLogin: ({ address }) => `${address} doesn't take a login, and smtp.username is filled in`,
+    smtpLoginRefused: ({ reason }) => `the server refused the login: ${reason}`,
+    smtpSenderRefused: ({ email, reason }) => `the server refused the sender ${email}: ${reason}`,
+    smtpRecipientRefused: ({ email, reason }) =>
+      `the server refused the recipient ${email}: ${reason}`,
+    smtpMessageRefused: ({ reason }) => `the server refused the message: ${reason}`,
+    smtpSending: ({ reason }) => `sending the message: ${reason}`,
+    // The smtp and alerts sections of dwnvr.yaml.
+    smtpHostEmpty: "smtp.host empty: without it there's nowhere to send to",
+    smtpHostInvalid: ({ value }) => `smtp.host "${value}" is neither a name nor an IP`,
+    smtpHostWithPort: ({ value }) => `smtp.host "${value}": the port goes in smtp.port`,
+    smtpLoginIncomplete:
+      "smtp.username and smtp.password go together: fill in both, or neither if the server doesn't ask for a login",
+    smtpLoginWithoutTls: ({ host }) =>
+      `smtp.security none with a login on ${host}: the password only goes out over TLS; use starttls or tls`,
+    smtpFromEmpty:
+      "smtp.from empty, and smtp.username isn't an e-mail address: set the sender in smtp.from",
+    smtpFromInvalid: ({ value }) => `smtp.from "${value}" isn't an e-mail address`,
+    alertsUnreadable: ({ line }) =>
+      `the alerts section (line ${line}) isn't in the expected format, and no alert e-mail goes out`,
+    alertsItemUnreadable: ({ line }) =>
+      `alerts.email.to has on line ${line} an item that isn't an e-mail address, and it was left out of the list`,
+    alertsListUnreadable: ({ line }) =>
+      `alerts.email.to (line ${line}) has to be an address or a list of addresses, and no alert e-mail goes out`,
+    alertsAddressInvalid: ({ value }) =>
+      `alerts.email.to "${value}" isn't an e-mail address and was left out of the list`,
+    alertsWithoutSmtp:
+      'the smtp section is missing, and without it the alerts.email.to list gets nothing',
+    // A camera that wasn't saved, and what is wrong in it. `field` is the field as cameras.json has it.
+    cameraRejected: ({ problems }) => problems.join('; '),
+    cameraIdEmpty: 'empty id',
+    cameraIdPath: ({ id }) => `invalid id "${id}": it can't contain a path`,
+    cameraIdSeparator: ({ id }) => `invalid id "${id}": it contains a path separator`,
+    cameraIdComma: ({ id }) => `invalid id "${id}": it can't contain a comma`,
+    valueUnknown: ({ field, value, accepted }) =>
+      `${field} "${value}" not accepted: use ${anyOf(accepted)}`,
+    valueTooLow: ({ field, value, min, unit }) =>
+      `${field} ${value} not accepted: use ${min} ${unit} or more`,
+    valueOutOfRange: ({ field, value, min, max }) =>
+      `${field} ${value} not accepted: use from ${min} to ${max}`,
+    valueOutOfRangeUnit: ({ field, value, min, max, unit }) =>
+      `${field} ${value} not accepted: use from ${min} to ${max} ${unit}`,
+    areasTooMany: ({ field, value, max }) =>
+      `${field} "${value}" not accepted: use up to ${max} areas per camera`,
+    areaNameEmpty: ({ field, value }) =>
+      `${field} "${value}" not accepted: use a name that isn't empty`,
+    areaNameRepeated: ({ field, value }) =>
+      `${field} "${value}" not accepted: use a name that doesn't repeat in the camera`,
+    areaIdInvalid: ({ field, value, max }) =>
+      `${field} "${value}" not accepted: use an id of 1 to ${max} lowercase letters and digits`,
+    areaIdRepeated: ({ field, value }) =>
+      `${field} "${value}" not accepted: use an id that doesn't repeat in the camera`,
+    areaRuleUnknown: ({ field, value, accepted }) =>
+      `${field} "${value}" not accepted: use the rule ${anyOf(accepted)}`,
+    areaPoints: ({ field, value, min, max }) =>
+      `${field} "${value}" not accepted: use from ${min} to ${max} points, with the coordinates from 0 to 1`,
+    alertFamilyUnknown: ({ field, value, accepted }) =>
+      `${field} "${value}" not accepted: use a family: ${accepted.join(', ')}`,
+    alertFamilyRepeated: ({ field, value }) =>
+      `${field} "${value}" not accepted: use a family that doesn't repeat in the alert`,
+    alertFamiliesEmpty: ({ field }) =>
+      `${field} empty, not accepted: use at least one family with the alert on`,
+    alertAreaUnknown: ({ field, value }) =>
+      `${field} "${value}" not accepted: use the id of an area of this camera`,
+    alertAreaRepeated: ({ field, value }) =>
+      `${field} "${value}" not accepted: use an area that doesn't repeat in the alert`,
+    alertAreasGone: ({ field }) =>
+      `${field} without any area that exists, not accepted: use at least one area of the camera, or none for the whole image`,
+    alertSchedulesTooMany: ({ field, from, to, max }) =>
+      `${field} ${from} to ${to} not accepted: use up to ${max} schedules per camera`,
+    alertSchedulesInvalid: ({ field }) =>
+      `${field} without any valid schedule, not accepted: use at least one valid schedule, or none for any time`,
+    alertScheduleNoDays: ({ field }) =>
+      `${field} empty, not accepted: use at least one day, from 0 (Sunday) to 6 (Saturday)`,
+    alertScheduleDay: ({ field, value }) =>
+      `${field} ${value} not accepted: use a day from 0 (Sunday) to 6 (Saturday)`,
+    alertScheduleDayRepeated: ({ field, value }) =>
+      `${field} ${value} not accepted: use a day that doesn't repeat in the schedule`,
+    alertScheduleTime: ({ field, value }) =>
+      `${field} "${value}" not accepted: use an HH:MM time, from 00:00 to 23:59`,
+    alertScheduleEndsBeforeStart: ({ field, value, from }) =>
+      `${field} "${value}" not accepted: use a time after the from ${from}; the night is two schedules, one until 23:59 and another from 00:00`,
+    // Cameras, go2rtc and the object detector.
+    streamNotFound: ({ stream }) => `go2rtc has no stream called "${stream}"`,
+    streamUnknown: 'go2rtc has no stream with that name',
+    cameraUnknown: ({ camera }) => `camera "${camera}" not registered`,
+    cameraNotFound: 'camera not registered',
+    go2rtcRestartRefused: ({ reason }) => `go2rtc didn't accept restarting: ${reason}`,
+    go2rtcNoAnswer: "go2rtc didn't answer",
+    go2rtcUrlInvalid: 'invalid go2rtc URL',
+    go2rtcUnavailable: 'go2rtc unavailable',
+    go2rtcNotSetUp: 'not configured',
+    detectorTimeout: ({ seconds }) => `didn't answer in ${seconds} s`,
+    // Recordings and detections.
+    noRecordings: 'there are no recordings for this camera',
+    noRecordingInRange: 'no recording in the range',
+    segmentNotFound: 'segment not found',
+    segmentNotInIndex: 'segment not found in the index',
+    segmentWithoutFragment: 'segment without an indexed first fragment',
+    exportTooLong: ({ minutes }) => `range over the maximum of ${minutes} min`,
+    exportAcrossCodecs: 'the range crosses a codec change; export the parts separately',
+    detectionWithoutFrame: 'detection without a frame',
+    // The write test of the storage, in Diagnostics.
+    writeTestStuck: "the previous test hasn't finished yet: the disk isn't responding",
+    writeTestTimeout: ({ seconds }) => `the disk didn't respond in ${seconds} s`,
+    writeTestReadOnly: 'the file system is read-only',
+    writeTestNoPermission: 'no write permission (check DWNVR_UID and DWNVR_GID)',
+    writeTestDiskFull: 'disk full',
+    writeTestNoDirectory: "the storage directory doesn't exist",
+    writeTestFailed: 'it failed (details in the dwnvr log)',
   },
 
   alertNotifiers: {

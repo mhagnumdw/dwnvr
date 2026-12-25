@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"image/jpeg"
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // The avatar is the person's photo, a square JPEG of up to AvatarSide
@@ -29,15 +30,15 @@ var avatarIDFormat = regexp.MustCompile(fmt.Sprintf(`^[0-9a-f]{%d}$`, 2*AvatarID
 // that only starts like a JPEG doesn't get through.
 func CheckAvatar(b []byte) error {
 	if len(b) > MaxAvatarBytes {
-		return ValidationError(fmt.Sprintf("a foto passa de %d KB", MaxAvatarBytes>>10))
+		return ValidationError{MsgAvatarTooLarge.With(message.Params{"maxKB": MaxAvatarBytes >> 10})}
 	}
 	img, err := jpeg.Decode(bytes.NewReader(b))
 	if err != nil {
-		return ValidationError("a foto não é um JPEG legível")
+		return ValidationError{msgAvatarNotJPEG.New()}
 	}
 	l := img.Bounds()
 	if l.Dx() != l.Dy() || l.Dx() > AvatarSide {
-		return ValidationError(fmt.Sprintf("a foto precisa ser quadrada, de até %d pixels", AvatarSide))
+		return ValidationError{msgAvatarShape.With(message.Params{"sidePx": AvatarSide})}
 	}
 	return nil
 }
@@ -123,7 +124,7 @@ func (c *Registry) RemoveAvatar(username string) error {
 }
 
 // ErrNoAvatar is an id that isn't anyone's photo.
-var ErrNoAvatar = errors.New("foto não encontrada")
+var ErrNoAvatar = msgNoAvatar.New()
 
 // Avatar finds the photo by id: the file path and whose it is, for whoever
 // serves it to decide whether the requester may see it.
@@ -138,7 +139,7 @@ func (c *Registry) Avatar(id string) (path, username string, err error) {
 	}
 	seen := map[string]bool{}
 	for _, u := range c.data.Users {
-		valid := c.ignoreReason(u, seen) == ""
+		valid := c.ignoreReason(u, seen) == nil
 		seen[u.Username] = true
 		if valid && u.Avatar == id {
 			return c.avatarPath(id), u.Username, nil

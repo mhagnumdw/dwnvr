@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 func emptyRegistry(t *testing.T) *Registry {
@@ -198,7 +200,7 @@ func TestCreateRejectsEachField(t *testing.T) {
 	}
 	// The first one, in screen order (name, username, e-mail), is the message
 	// for whoever shows just one.
-	if fieldErrors.Error() != fieldErrors[FieldName] {
+	if fieldErrors.First() != fieldErrors[FieldName] {
 		t.Errorf("Error() = %q, want the name's", fieldErrors.Error())
 	}
 }
@@ -230,7 +232,7 @@ func TestCheckNewIsTheSameRuleAsCreate(t *testing.T) {
 		_, err = c.Create(tc[0], tc[1], tc[2])
 		var created FieldErrors
 		errors.As(err, &created)
-		if (len(verified) == 0 && err != nil) || !maps.Equal(verified, created) {
+		if (len(verified) == 0 && err != nil) || !maps.EqualFunc(verified, created, sameText) {
 			t.Errorf("%q: checked %q, Create %v", tc, verified, err)
 		}
 		if err == nil {
@@ -261,7 +263,7 @@ func TestCheckNewCountsTheIgnoredEntry(t *testing.T) {
 	}
 	// The login and the e-mail of the same entry: the e-mail is rejected too,
 	// and doesn't turn green just because the proposed login is its own.
-	if r, _ := c.CheckNew("maria", "Maria", "MARIA@exemplo.com"); r[FieldUsername] == "" || r[FieldEmail] == "" {
+	if r, _ := c.CheckNew("maria", "Maria", "MARIA@exemplo.com"); r[FieldUsername] == nil || r[FieldEmail] == nil {
 		t.Errorf("field errors %q, want the username and the e-mail", r)
 	}
 }
@@ -289,7 +291,7 @@ func TestCheckEmail(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if (r[FieldEmail] != "") != tc.rejection || len(r) > 1 {
+		if (r[FieldEmail] != nil) != tc.rejection || len(r) > 1 {
 			t.Errorf("%s: field errors %q", name, r)
 		}
 	}
@@ -320,3 +322,5 @@ func TestCheckWithUnreadableFile(t *testing.T) {
 		t.Errorf("CheckEmail with the unreadable file: %v, want the file's error", err)
 	}
 }
+
+func sameText(a, b *message.Message) bool { return a.Text == b.Text }

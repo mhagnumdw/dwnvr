@@ -7,6 +7,13 @@
 // Portuguese and English share the rule, and a language with another one
 // writes its own, with `Intl.PluralRules` if it needs to.
 
+// "a, b ou c": the options to pick from, in a message of the server.
+const options = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
+const anyOf = (list: string[]) => options.format(list);
+
+// The unit of a range, as the server names it.
+const unitName = (unit: string) => ({ days: 'dias', 'per minute': 'por minuto' })[unit] ?? unit;
+
 const ptBR = {
   common: {
     loading: 'carregando…',
@@ -664,12 +671,364 @@ const ptBR = {
       'Tudo o que essa câmera gravou sai do disco, e não há como desfazer. A câmera continua cadastrada e volta a gravar em seguida - a gravação fica interrompida por alguns segundos.',
   },
 
-  // The errors the screen words itself. The ones the server explains come in
-  // its own text.
+  // The errors the screen words itself. The ones the server explains are in the
+  // `server` section.
   api: {
     sessionExpired: 'sessão expirada',
     httpStatus: (status: number) => `o servidor respondeu ${status}`,
     wrongLogin: 'usuário ou senha inválidos',
+  },
+
+  // What the server says, by the `code` of the message (docs/api.md, §Errors).
+  // `serverText` (lib/server-text.ts) picks the entry and hands it the `params`,
+  // with any message inside them already in words. A Go test checks that every
+  // code is here, with the same parameters.
+  //
+  // The numbers come out as they are written in the configuration file and in
+  // the API, and not as the language writes them: whoever reads "use 0.5" here
+  // is going to type 0.5 there.
+  server: {
+    // Any route.
+    invalidBody: 'corpo inválido',
+    notAuthenticated: 'não autenticado',
+    adminOnly: 'só o administrador',
+    uiUnavailable: 'interface indisponível',
+    webSocketOnly: 'esperava um websocket',
+    // The parameters of the URL.
+    parameterMissing: ({ name }: { name: string }) => `faltou o parâmetro ${name}`,
+    parameterInvalid: ({ name }: { name: string }) => `parâmetro ${name} inválido`,
+    parameterDay: 'parâmetro day inválido (use AAAA-MM-DD)',
+    parameterLimit: ({ max }: { max: number }) => `parâmetro limit inválido (de 1 a ${max})`,
+    parameterAlert: 'parâmetro alert inválido (só alert=1)',
+    parameterRuleWithoutArea: 'parâmetro rule sem area',
+    parameterAreas: ({ item }: { item: string }) =>
+      `parâmetro areas inválido: "${item}" não é <câmera>/<id>`,
+    parameterAreaFormat: 'parâmetro area inválido: use <câmera>:<x>,<y>,<x>,<y> e assim por diante',
+    parameterAreaPairs: 'parâmetro area inválido: X e Y vão aos pares',
+    parameterAreaValues: ({ x, y }: { x: string; y: string }) =>
+      `parâmetro area inválido: "${x}","${y}" não são milésimos de 0 a 1000`,
+    parameterAreaPoints: ({ reason }: { reason: string }) => `parâmetro area inválido: ${reason}`,
+    beforeAndAfter: 'use before ou after, não os dois',
+    rangeBackwards: 'to precisa ser maior que from',
+    familyUnknown: ({ family }: { family: string }) => `família "${family}" desconhecida`,
+    areaCameraUnknown: ({ camera }: { camera: string }) =>
+      `câmera "${camera}" da área não cadastrada`,
+    areaNotInCamera: ({ camera, area }: { camera: string; area: string }) =>
+      `a câmera "${camera}" não tem a área "${area}"`,
+    areaBroken: ({ area, camera, reason }: { area: string; camera: string; reason: string }) =>
+      `área "${area}" da câmera "${camera}": ${reason}`,
+    areaTooFewPoints: ({ min, count }: { min: number; count: number }) =>
+      `a área precisa de pelo menos ${min} pontos, veio com ${count}`,
+    areaTooManyPoints: ({ max, count }: { max: number; count: number }) =>
+      `a área aceita até ${max} pontos, veio com ${count}`,
+    areaPointOutside: ({ position, x, y }: { position: number; x: number; y: number }) =>
+      `o ponto ${position} (${x}, ${y}) está fora do quadro: as coordenadas vão de 0 a 1`,
+    ruleUnknown: ({ rule }: { rule: string }) => `regra da área desconhecida: "${rule}"`,
+    // Login and people.
+    wrongLogin: 'usuário ou senha inválidos',
+    tooManyAttempts: ({ seconds }: { seconds: number }) =>
+      `muitas tentativas; tente de novo em ${seconds} s`,
+    authOff:
+      'a autenticação está desligada: defina server.username e server.password no dwnvr.yaml',
+    ownerPasswordInYaml: 'a senha do dono fica no dwnvr.yaml, e se troca lá',
+    inviteMalformed: 'link inválido: mande o link como a tela o mostra',
+    inviteOfSomeoneElse: 'o link não é desta pessoa',
+    inviteInvalid: 'link vencido ou já usado: peça outro ao administrador',
+    personWithoutEmail: ({ name }: { name: string }) => `${name} não tem e-mail cadastrado`,
+    userNotFound: 'usuário não encontrado',
+    usernameEmpty: 'usuário vazio',
+    usernameTooLong: ({ max }: { max: number }) => `usuário com mais de ${max} caracteres`,
+    usernameFormat: 'usuário só aceita letras minúsculas, números, ponto, _ e -',
+    usernameOfOwner: 'este é o usuário do dono, no dwnvr.yaml',
+    usernameTaken: 'já existe alguém com este usuário',
+    nameEmpty: 'nome vazio',
+    nameTooLong: ({ max }: { max: number }) => `nome com mais de ${max} caracteres`,
+    nameControlChar: 'nome com caractere de controle',
+    emailTooLong: ({ max }: { max: number }) => `e-mail com mais de ${max} caracteres`,
+    emailTaken: 'já existe alguém com este e-mail',
+    emailInvalid: 'e-mail inválido: escreva só o endereço, como fulano@exemplo.com',
+    passwordTooShort: ({ min }: { min: number }) =>
+      `a senha precisa de pelo menos ${min} caracteres`,
+    passwordTooLong: ({ max }: { max: number }) => `a senha passa de ${max} caracteres`,
+    passwordWrong: 'a senha atual não confere',
+    passwordChangedMeanwhile: 'a senha mudou enquanto isso: entre de novo',
+    avatarNotFound: 'foto não encontrada',
+    avatarTooLarge: ({ maxKB }: { maxKB: number }) => `a foto passa de ${maxKB} KB`,
+    avatarNotJpeg: 'a foto não é um JPEG legível',
+    avatarShape: ({ sidePx }: { sidePx: number }) =>
+      `a foto precisa ser quadrada, de até ${sidePx} pixels`,
+    // The entries of users.json that aren't valid.
+    userEntryIgnored: ({
+      position,
+      username,
+      reason,
+    }: {
+      position: number;
+      username: string;
+      reason: string;
+    }) => `usuário #${position} ("${username}") ignorado: ${reason}`,
+    userEntryOfOwner: 'é o mesmo usuário do dono, no dwnvr.yaml',
+    userEntryRepeated: 'repetido; vale a primeira entrada',
+    userEntryRole: ({ role }: { role: string }) => `papel "${role}" desconhecido`,
+    userEntryEmail: ({ username, email }: { username: string; email: string }) =>
+      `usuário "${username}": e-mail "${email}" ignorado, a pessoa fica sem e-mail`,
+    userEntryEmailTwice: ({
+      username,
+      email,
+      other,
+    }: {
+      username: string;
+      email: string;
+      other: string;
+    }) =>
+      `usuário "${username}": o e-mail "${email}" é o mesmo de "${other}", e nenhum dos dois entra pelo e-mail`,
+    // What the server was doing when it broke; the error goes only to its log.
+    creatingUser: 'criando o usuário',
+    checkingUser: 'conferindo o usuário novo',
+    removingUser: 'removendo o usuário',
+    creatingLink: 'gerando o link novo',
+    checkingLink: 'conferindo o link',
+    changingEmail: 'trocando o e-mail',
+    checkingEmail: 'conferindo o e-mail',
+    changingName: 'trocando o nome',
+    passwordChanging: 'trocando a senha',
+    passwordSetting: 'definindo a senha',
+    openingSessionAfterChange: 'abrindo a sessão de quem acabou de trocar a senha',
+    openingSessionAfterInvite: 'abrindo a sessão de quem acabou de definir a senha',
+    savingAvatar: 'guardando a foto',
+    removingAvatar: 'tirando a foto',
+    openingAvatar: 'abrindo a foto',
+    savingCameras: 'gravando cameras.json',
+    readingCameraIndex: 'lendo o índice da câmera',
+    deletingRecordings: 'apagando as gravações',
+    listingOrphans: 'listando gravações órfãs',
+    readingIndex: 'lendo o índice',
+    readingInit: 'lendo o init segment',
+    initUnreadable: 'init segment ilegível',
+    initWithoutVideo: 'init sem trilha de vídeo',
+    readingMotionMarks: 'lendo as marcas de movimento',
+    readingDetections: 'lendo as detecções',
+    readingDetectionDays: 'lendo os dias com detecção',
+    openingFrame: 'abrindo o quadro',
+    // Sending e-mail. `reason` is another of these, or what the e-mail server answered.
+    emailNotSetUp:
+      'o e-mail está desligado: configure a seção smtp do dwnvr.yaml (ver docs/configuration.md)',
+    emailOff: ({ reason }: { reason: string }) => `o e-mail está desligado: ${reason}`,
+    emailNotSent: ({ reason }: { reason: string }) => `o e-mail não foi: ${reason}`,
+    smtpTimeout: ({
+      address,
+      timeout,
+      reason,
+    }: {
+      address: string;
+      timeout: string;
+      reason: string;
+    }) => `o servidor ${address} não respondeu em ${timeout}: ${reason}`,
+    smtpConnect: ({ address, reason }: { address: string; reason: string }) =>
+      `conectando em ${address}: ${reason}`,
+    smtpTls: ({ address, reason }: { address: string; reason: string }) =>
+      `abrindo o TLS com ${address}: ${reason}`,
+    smtpGreeting: ({ address, reason }: { address: string; reason: string }) =>
+      `falando com ${address}: ${reason}`,
+    smtpNoStartTls: ({ address }: { address: string }) =>
+      `${address} não oferece STARTTLS: nada foi enviado, nem a senha`,
+    smtpNoLogin: ({ address }: { address: string }) =>
+      `${address} não aceita login, e o smtp.username está preenchido`,
+    smtpLoginRefused: ({ reason }: { reason: string }) => `o servidor recusou o login: ${reason}`,
+    smtpSenderRefused: ({ email, reason }: { email: string; reason: string }) =>
+      `o servidor recusou o remetente ${email}: ${reason}`,
+    smtpRecipientRefused: ({ email, reason }: { email: string; reason: string }) =>
+      `o servidor recusou o destinatário ${email}: ${reason}`,
+    smtpMessageRefused: ({ reason }: { reason: string }) =>
+      `o servidor recusou a mensagem: ${reason}`,
+    smtpSending: ({ reason }: { reason: string }) => `enviando a mensagem: ${reason}`,
+    // The smtp and alerts sections of dwnvr.yaml.
+    smtpHostEmpty: 'smtp.host vazio: sem ele não há para onde enviar',
+    smtpHostInvalid: ({ value }: { value: string }) =>
+      `smtp.host "${value}" não é um nome nem um IP`,
+    smtpHostWithPort: ({ value }: { value: string }) =>
+      `smtp.host "${value}": a porta vai em smtp.port`,
+    smtpLoginIncomplete:
+      'smtp.username e smtp.password vão juntos: preencha os dois, ou nenhum se o servidor não pede login',
+    smtpLoginWithoutTls: ({ host }: { host: string }) =>
+      `smtp.security none com login em ${host}: a senha só sai com TLS; use starttls ou tls`,
+    smtpFromEmpty:
+      'smtp.from vazio, e o smtp.username não é um endereço de e-mail: diga o remetente no smtp.from',
+    smtpFromInvalid: ({ value }: { value: string }) =>
+      `smtp.from "${value}" não é um endereço de e-mail`,
+    alertsUnreadable: ({ line }: { line: number }) =>
+      `a seção alerts (linha ${line}) não está no formato esperado, e nenhum e-mail de alerta sai`,
+    alertsItemUnreadable: ({ line }: { line: number }) =>
+      `alerts.email.to tem na linha ${line} um item que não é endereço de e-mail, e ele ficou de fora da lista`,
+    alertsListUnreadable: ({ line }: { line: number }) =>
+      `alerts.email.to (linha ${line}) precisa ser um endereço ou uma lista de endereços, e nenhum e-mail de alerta sai`,
+    alertsAddressInvalid: ({ value }: { value: string }) =>
+      `alerts.email.to "${value}" não é um endereço de e-mail e ficou de fora da lista`,
+    alertsWithoutSmtp: 'falta a seção smtp, e sem ela a lista alerts.email.to não recebe nada',
+    // A camera that wasn't saved, and what is wrong in it. `field` is the field as cameras.json has it.
+    cameraRejected: ({ problems }: { problems: string[] }) => problems.join('; '),
+    cameraIdEmpty: 'id vazio',
+    cameraIdPath: ({ id }: { id: string }) => `id "${id}" inválido: não pode conter caminho`,
+    cameraIdSeparator: ({ id }: { id: string }) =>
+      `id "${id}" inválido: contém separador de caminho`,
+    cameraIdComma: ({ id }: { id: string }) => `id "${id}" inválido: não pode conter vírgula`,
+    valueUnknown: ({
+      field,
+      value,
+      accepted,
+    }: {
+      field: string;
+      value: string;
+      accepted: string[];
+    }) => `${field} "${value}" fora do aceito: use ${anyOf(accepted)}`,
+    valueTooLow: ({
+      field,
+      value,
+      min,
+      unit,
+    }: {
+      field: string;
+      value: number;
+      min: number;
+      unit: string;
+    }) => `${field} ${value} fora do aceito: use ${min} ${unitName(unit)} ou mais`,
+    valueOutOfRange: ({
+      field,
+      value,
+      min,
+      max,
+    }: {
+      field: string;
+      value: number;
+      min: number;
+      max: number;
+    }) => `${field} ${value} fora do aceito: use de ${min} a ${max}`,
+    valueOutOfRangeUnit: ({
+      field,
+      value,
+      min,
+      max,
+      unit,
+    }: {
+      field: string;
+      value: number;
+      min: number;
+      max: number;
+      unit: string;
+    }) => `${field} ${value} fora do aceito: use de ${min} a ${max} ${unitName(unit)}`,
+    areasTooMany: ({ field, value, max }: { field: string; value: string; max: number }) =>
+      `${field} "${value}" fora do aceito: use até ${max} áreas por câmera`,
+    areaNameEmpty: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use um nome, que não fique vazio`,
+    areaNameRepeated: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use um nome que não se repita na câmera`,
+    areaIdInvalid: ({ field, value, max }: { field: string; value: string; max: number }) =>
+      `${field} "${value}" fora do aceito: use um id de 1 a ${max} letras minúsculas e dígitos`,
+    areaIdRepeated: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use um id que não se repita na câmera`,
+    areaRuleUnknown: ({
+      field,
+      value,
+      accepted,
+    }: {
+      field: string;
+      value: string;
+      accepted: string[];
+    }) => `${field} "${value}" fora do aceito: use a regra ${anyOf(accepted)}`,
+    areaPoints: ({
+      field,
+      value,
+      min,
+      max,
+    }: {
+      field: string;
+      value: string;
+      min: number;
+      max: number;
+    }) =>
+      `${field} "${value}" fora do aceito: use de ${min} a ${max} pontos, com as coordenadas de 0 a 1`,
+    alertFamilyUnknown: ({
+      field,
+      value,
+      accepted,
+    }: {
+      field: string;
+      value: string;
+      accepted: string[];
+    }) => `${field} "${value}" fora do aceito: use uma família: ${accepted.join(', ')}`,
+    alertFamilyRepeated: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use uma família que não se repita no alerta`,
+    alertFamiliesEmpty: ({ field }: { field: string }) =>
+      `${field} vazio fora do aceito: use pelo menos uma família com o alerta ligado`,
+    alertAreaUnknown: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use o id de uma área desta câmera`,
+    alertAreaRepeated: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use uma área que não se repita no alerta`,
+    alertAreasGone: ({ field }: { field: string }) =>
+      `${field} sem nenhuma área que exista fora do aceito: use pelo menos uma área da câmera, ou nenhuma para a imagem inteira`,
+    alertSchedulesTooMany: ({
+      field,
+      from,
+      to,
+      max,
+    }: {
+      field: string;
+      from: string;
+      to: string;
+      max: number;
+    }) => `${field} ${from} até ${to} fora do aceito: use até ${max} horários por câmera`,
+    alertSchedulesInvalid: ({ field }: { field: string }) =>
+      `${field} sem nenhum horário que valha fora do aceito: use pelo menos um horário válido, ou nenhum para valer a qualquer hora`,
+    alertScheduleNoDays: ({ field }: { field: string }) =>
+      `${field} vazio fora do aceito: use pelo menos um dia, de 0 (domingo) a 6 (sábado)`,
+    alertScheduleDay: ({ field, value }: { field: string; value: number }) =>
+      `${field} ${value} fora do aceito: use um dia de 0 (domingo) a 6 (sábado)`,
+    alertScheduleDayRepeated: ({ field, value }: { field: string; value: number }) =>
+      `${field} ${value} fora do aceito: use um dia que não se repita no horário`,
+    alertScheduleTime: ({ field, value }: { field: string; value: string }) =>
+      `${field} "${value}" fora do aceito: use uma hora HH:MM, de 00:00 a 23:59`,
+    alertScheduleEndsBeforeStart: ({
+      field,
+      value,
+      from,
+    }: {
+      field: string;
+      value: string;
+      from: string;
+    }) =>
+      `${field} "${value}" fora do aceito: use uma hora depois do from ${from}; a noite são dois horários, até 23:59 e a partir de 00:00`,
+    // Cameras, go2rtc and the object detector.
+    streamNotFound: ({ stream }: { stream: string }) =>
+      `o go2rtc não tem nenhum stream chamado "${stream}"`,
+    streamUnknown: 'o go2rtc não tem nenhum stream com esse nome',
+    cameraUnknown: ({ camera }: { camera: string }) => `câmera "${camera}" não cadastrada`,
+    cameraNotFound: 'câmera não cadastrada',
+    go2rtcRestartRefused: ({ reason }: { reason: string }) =>
+      `o go2rtc não aceitou reiniciar: ${reason}`,
+    go2rtcNoAnswer: 'o go2rtc não respondeu',
+    go2rtcUrlInvalid: 'URL do go2rtc inválida',
+    go2rtcUnavailable: 'go2rtc indisponível',
+    go2rtcNotSetUp: 'não configurado',
+    detectorTimeout: ({ seconds }: { seconds: number }) => `não respondeu em ${seconds} s`,
+    // Recordings and detections.
+    noRecordings: 'não há gravações para essa câmera',
+    noRecordingInRange: 'nenhuma gravação no intervalo',
+    segmentNotFound: 'segmento não encontrado',
+    segmentNotInIndex: 'segmento não encontrado no índice',
+    segmentWithoutFragment: 'segmento sem fragmento inicial indexado',
+    exportTooLong: ({ minutes }: { minutes: number }) =>
+      `intervalo maior que o máximo de ${minutes} min`,
+    exportAcrossCodecs:
+      'o intervalo atravessa uma troca de codec; exporte os trechos separadamente',
+    detectionWithoutFrame: 'detecção sem quadro',
+    // The write test of the storage, in Diagnostics.
+    writeTestStuck: 'o teste anterior ainda não terminou: o disco não está respondendo',
+    writeTestTimeout: ({ seconds }: { seconds: number }) => `o disco não respondeu em ${seconds} s`,
+    writeTestReadOnly: 'o sistema de arquivos está somente leitura',
+    writeTestNoPermission: 'sem permissão de escrita (confira DWNVR_UID e DWNVR_GID)',
+    writeTestDiskFull: 'disco cheio',
+    writeTestNoDirectory: 'o diretório do storage não existe',
+    writeTestFailed: 'falhou (detalhe no log do dwnvr)',
   },
 
   // How an alert goes out, as it reads in a sentence: "Alertas por e-mail".
@@ -962,13 +1321,13 @@ const ptBR = {
     unanalyzed: (n: number) => `das ${n} não analisadas:`,
     noVideo: 'sem vídeo inteiro para mandar, logo depois de conectar',
     corrupted: 'vídeo corrompido vindo da câmera',
-    detectorSilent: 'o detector não respondeu',
+    detectorSilent: 'o detector de objetos não respondeu',
     noMarks: 'nenhuma marca de movimento desde que o dwnvr subiu',
 
     detectionColumns: {
       inferences: 'olhadas',
       inferencesHelp:
-        'Marcas de movimento desta câmera que o detector olhou, desde que o dwnvr subiu.',
+        'Marcas de movimento desta câmera que o detector de objetos olhou, desde que o dwnvr subiu.',
       object: 'com objeto',
       objectHelp: 'Destas, quantas viraram marca de pessoa, veículo ou animal na timeline.',
       hitRate: 'acerto',
@@ -976,22 +1335,22 @@ const ptBR = {
         'A fatia das olhadas que achou algo. Perto de 100% costuma ser cena parada com objeto fixo no quadro, e não qualidade.',
       dropped: 'descartadas',
       droppedHelp:
-        'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
+        'Marcas que chegaram com esta câmera já com o limite dela esperando na fila. Foram descartadas: não vão ao detector de objetos nem depois, e ficam só como movimento na timeline. É o freio que impede uma câmera agitada de tomar a vez das outras - ela só perde o que é dela.',
       lost: 'perdidas',
       lostHelp:
-        'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector que não respondeu.',
+        'Marcas que ficaram sem resposta: sem vídeo inteiro para mandar, vídeo corrompido vindo da câmera, ou o detector de objetos que não respondeu.',
       queue: 'na fila',
       queueHelp: (n: number) =>
-        `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector está processando agora - essa marca já saiu da fila.`,
+        `Os lugares desta câmera na fila: até ${n} marcas esperando a vez (cinza). Com os ${n} ocupados (âmbar), a próxima marca desta câmera é descartada e fica só como movimento na timeline. O ponto azul, à parte, é a câmera cuja imagem o detector de objetos está processando agora - essa marca já saiu da fila.`,
     },
     turnOn: 'ligar',
-    busyHint: 'o detector está processando uma imagem desta câmera agora',
+    busyHint: 'o detector de objetos está processando uma imagem desta câmera agora',
     slotsTaken: (taken: number, total: number) => `${taken} de ${total} lugares ocupados`,
     detectionOff: 'detecção de movimento desligada',
     slotFree: 'lugar livre',
     slotWaiting: 'esperando a vez',
     slotsFull: 'lugares cheios: a próxima é descartada',
-    processing: 'imagem sendo processada pelo detector',
+    processing: 'imagem sendo processada pelo detector de objetos',
 
     thisBrowser: 'Este navegador',
     thisServer: 'Este servidor',

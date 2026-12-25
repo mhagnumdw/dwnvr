@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 const testPassword = "troque-me"
@@ -133,9 +134,9 @@ func TestServerErrorsComeAsTheyCame(t *testing.T) {
 		want []string
 	}{
 		{"wrong password", &fakeServer{security: "tls", user: "dwnvr@exemplo.com", password: "senha errada"},
-			[]string{"recusou o login: 535 5.7.8 usuario e senha recusados 5.7.8 veja a ajuda"}},
+			[]string{"refused the login: 535 5.7.8 usuario e senha recusados 5.7.8 veja a ajuda"}},
 		{"recipient", &fakeServer{security: "tls", rejectRcpt: "fulano@exemplo.com"},
-			[]string{"recusou o destinatário fulano@exemplo.com", "550 5.1.1"}},
+			[]string{"refused the recipient fulano@exemplo.com", "550 5.1.1"}},
 	} {
 		err := client(t, c.f).Send(context.Background(), testMessage)
 		for _, e := range c.want {
@@ -156,7 +157,7 @@ func TestSilentServerHitsTheTimeout(t *testing.T) {
 	s.timeout = 200 * time.Millisecond
 	start := time.Now()
 	err := s.Send(context.Background(), testMessage)
-	if err == nil || !strings.Contains(err.Error(), "não respondeu em 200ms") {
+	if err == nil || !strings.Contains(err.Error(), "didn't answer in 200ms") {
 		t.Errorf("error %v, expected the timeout one", err)
 	}
 	if d := time.Since(start); d > 2*time.Second {
@@ -209,7 +210,7 @@ func withAttachment(a Attachment) Message {
 
 // TestDisabledDoesNotBuild: main only builds the sender with the checked section.
 func TestDisabledDoesNotBuild(t *testing.T) {
-	for _, cfg := range []config.SMTP{{}, {Host: "smtp.exemplo.com", Problem: "smtp.from vazio"}} {
+	for _, cfg := range []config.SMTP{{}, {Host: "smtp.exemplo.com", Problem: message.Plain("smtp.from empty")}} {
 		if _, err := NewSMTP(cfg); err == nil {
 			t.Errorf("built with %+v", cfg)
 		}

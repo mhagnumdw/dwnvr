@@ -50,3 +50,4 @@ termo.
 | miniatura | `thumbnail` | |
 | gravação | `recording` | |
 | segmento | `segment` | |
+| mensagem (do servidor) | `message` | o que o servidor diz à tela: o código (`code`), os parâmetros (`params`) e o texto em en-US (`error`); o motivo dentro dela é o `reason` |

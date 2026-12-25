@@ -7,13 +7,13 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
@@ -221,12 +221,12 @@ func (s *Server) require(admin bool, next http.HandlerFunc) http.HandlerFunc {
 		if s.cfg.Server.AuthEnabled() {
 			var ok bool
 			if p, ok = s.session(w, r); !ok {
-				writeError(w, http.StatusUnauthorized, "não autenticado")
+				writeError(w, http.StatusUnauthorized, msgNotAuthenticated.New())
 				return
 			}
 		}
 		if admin && !p.admin() {
-			writeError(w, http.StatusForbidden, "só o administrador")
+			writeError(w, http.StatusForbidden, msgAdminOnly.New())
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), personKey{}, p)))
@@ -249,7 +249,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "corpo inválido")
+		writeError(w, http.StatusBadRequest, msgInvalidBody.New())
 		return
 	}
 
@@ -270,7 +270,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !exists || !ok {
 		s.log.Warn("login attempt rejected", "user", req.Username, "from", r.RemoteAddr, forwarded(r))
-		writeError(w, http.StatusUnauthorized, "usuário ou senha inválidos")
+		writeError(w, http.StatusUnauthorized, msgWrongLogin.New())
 		return
 	}
 
@@ -307,7 +307,7 @@ func (s *Server) limitLogin(w http.ResponseWriter, r *http.Request) bool {
 			"from", r.RemoteAddr, forwarded(r))
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(seg))
-	writeError(w, http.StatusTooManyRequests, fmt.Sprintf("muitas tentativas; tente de novo em %d s", seg))
+	writeError(w, http.StatusTooManyRequests, msgTooManyAttempts.With(message.Params{"seconds": seg}))
 	return false
 }
 

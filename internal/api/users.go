@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
@@ -88,28 +89,30 @@ func (s *Server) noRegistry(w http.ResponseWriter) bool {
 	if s.cfg.Server.AuthEnabled() {
 		return false
 	}
-	writeError(w, http.StatusConflict,
-		"a autenticação está desligada: defina server.username e server.password no dwnvr.yaml")
+	writeError(w, http.StatusConflict, msgAuthOff.New())
 	return true
 }
 
 // reject translates the registry error into the response. A form's rejections
 // go field by field in "fields", so the screen puts each message under its
-// field, and the first one also in "error", as in every rejection.
-func (s *Server) reject(w http.ResponseWriter, what string, err error) {
+// field, and the first one also in the response itself, as in every rejection.
+func (s *Server) reject(w http.ResponseWriter, what message.Kind, err error) {
 	var rejected users.ValidationError
 	var rejections users.FieldErrors
 	switch {
 	case errors.As(err, &rejections):
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]any{"error": rejections.Error(), "fields": rejections})
+		_ = json.NewEncoder(w).Encode(struct {
+			*message.Message
+			Fields users.FieldErrors `json:"fields"`
+		}{rejections.First(), rejections})
 	case errors.As(err, &rejected):
-		writeError(w, http.StatusBadRequest, rejected.Error())
+		writeError(w, http.StatusBadRequest, rejected.Message)
 	case errors.Is(err, users.ErrNotFound), errors.Is(err, users.ErrNoAvatar):
-		writeError(w, http.StatusNotFound, err.Error())
+		writeError(w, http.StatusNotFound, message.From(err))
 	case errors.Is(err, users.ErrInvalidLink):
-		writeError(w, http.StatusGone, err.Error())
+		writeError(w, http.StatusGone, message.From(err))
 	default:
 		s.fail(w, what, err)
 	}
@@ -117,7 +120,7 @@ func (s *Server) reject(w http.ResponseWriter, what string, err error) {
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "corpo inválido")
+		writeError(w, http.StatusBadRequest, msgInvalidBody.New())
 		return false
 	}
 	return true
@@ -172,7 +175,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := s.users.Create(req.Username, req.Name, req.Email)
 	if err != nil {
-		s.reject(w, "criando o usuário", err)
+		s.reject(w, msgCreatingUser, err)
 		return
 	}
 	// A reused login does not inherit the access of whoever had it before.
@@ -198,7 +201,7 @@ func (s *Server) handleCheckNew(w http.ResponseWriter, r *http.Request) {
 	}
 	rejections, err := s.users.CheckNew(req.Username, req.Name, req.Email)
 	if err != nil {
-		s.reject(w, "conferindo o usuário novo", err)
+		s.reject(w, msgCheckingUser, err)
 		return
 	}
 	writeJSON(w, map[string]any{"fields": rejections})
@@ -219,7 +222,7 @@ func (s *Server) handleNewLink(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := s.users.NewLink(req.Username)
 	if err != nil {
-		s.reject(w, "gerando o link novo", err)
+		s.reject(w, msgCreatingLink, err)
 		return
 	}
 	s.dropPerson(req.Username, "new link")
@@ -242,7 +245,7 @@ func (s *Server) handleChangeEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.users.SetEmail(req.Username, req.Email)
 	if err != nil {
-		s.reject(w, "trocando o e-mail", err)
+		s.reject(w, msgChangingEmail, err)
 		return
 	}
 	s.log.Info("email changed from the interface", "user", req.Username, "by", personOf(r).Username)
@@ -265,7 +268,7 @@ func (s *Server) handleCheckEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	rejections, err := s.users.CheckEmail(req.Username, req.Email)
 	if err != nil {
-		s.reject(w, "conferindo o e-mail", err)
+		s.reject(w, msgCheckingEmail, err)
 		return
 	}
 	writeJSON(w, map[string]any{"fields": rejections})
@@ -289,26 +292,26 @@ func (s *Server) handleSendLink(w http.ResponseWriter, r *http.Request) {
 	}
 	token, ok := linkToken(req.Link)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "link inválido: mande o link como a tela o mostra")
+		writeError(w, http.StatusBadRequest, msgInviteMalformed.New())
 		return
 	}
 	u, err := s.validInvite(token)
 	if err != nil {
-		s.reject(w, "conferindo o link", err)
+		s.reject(w, msgCheckingLink, err)
 		return
 	}
 	if u.Username != req.Username {
-		writeError(w, http.StatusBadRequest, "o link não é desta pessoa")
+		writeError(w, http.StatusBadRequest, msgInviteOfOther.New())
 		return
 	}
 	to := u.ValidEmail()
 	if to == "" {
-		writeError(w, http.StatusBadRequest, u.Name+" não tem e-mail cadastrado")
+		writeError(w, http.StatusBadRequest, msgPersonNoEmail.With(message.Params{"name": u.Name}))
 		return
 	}
 	if err := s.sending.Send(r.Context(), inviteMessage(u, to, req.Link)); err != nil {
 		s.log.Warn("the link did not go by email", "user", u.Username, "by", personOf(r).Username, "err", err)
-		writeError(w, http.StatusBadGateway, "o e-mail não foi: "+err.Error())
+		writeError(w, http.StatusBadGateway, msgEmailDidNotGo.With(message.Params{"reason": message.From(err)}))
 		return
 	}
 	s.log.Info("link sent by email", "user", u.Username, "by", personOf(r).Username)
@@ -322,7 +325,7 @@ func (s *Server) handleRemoveUser(w http.ResponseWriter, r *http.Request) {
 	}
 	username := r.URL.Query().Get("username")
 	if err := s.users.Remove(username); err != nil {
-		s.reject(w, "removendo o usuário", err)
+		s.reject(w, msgRemovingUser, err)
 		return
 	}
 	s.dropPerson(username, "removed")
@@ -339,7 +342,7 @@ func (s *Server) handleRemoveAvatarOf(w http.ResponseWriter, r *http.Request) {
 	}
 	username := r.URL.Query().Get("username")
 	if err := s.users.RemoveAvatar(username); err != nil {
-		s.reject(w, "tirando a foto", err)
+		s.reject(w, msgRemovingAvatar, err)
 		return
 	}
 	s.log.Info("photo removed from the interface", "user", username, "by", personOf(r).Username)
@@ -358,7 +361,7 @@ func (s *Server) handleCheckInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.validInvite(req.Token)
 	if err != nil {
-		s.reject(w, "conferindo o link", err)
+		s.reject(w, msgCheckingLink, err)
 		return
 	}
 	writeJSON(w, map[string]any{
@@ -390,7 +393,7 @@ func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.validInvite(req.Token); err != nil {
-		s.reject(w, "conferindo o link", err)
+		s.reject(w, msgCheckingLink, err)
 		return
 	}
 	u, err := s.users.SetPassword(r.Context(), req.Token, req.Password)
@@ -398,12 +401,12 @@ func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
 		return // the browser gave up in the queue
 	}
 	if err != nil {
-		s.reject(w, "definindo a senha", err)
+		s.reject(w, msgSettingPass, err)
 		return
 	}
 	p, ok := s.who(u.Username)
 	if !ok {
-		s.fail(w, "abrindo a sessão de quem acabou de definir a senha", errors.New("person vanished"))
+		s.fail(w, msgSessionAfterSet, errors.New("person vanished"))
 		return
 	}
 	s.log.Info("password set through the link", "user", u.Username, "from", r.RemoteAddr, forwarded(r))

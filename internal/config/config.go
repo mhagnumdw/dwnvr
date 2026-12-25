@@ -20,13 +20,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/mhagnumdw/dwnvr/internal/area"
 	"github.com/mhagnumdw/dwnvr/internal/detect"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // Audio modes supported per camera.
@@ -254,21 +254,13 @@ func Load(path string) (*Config, []Warning, error) {
 // Warning is an out-of-range value found in a configuration file. It doesn't
 // keep dwnvr from starting: the field takes the default, and the warning says
 // what was written, what's accepted and what took effect instead.
-//
-// Its texts are in pt-BR because they reach the screen; they move to the
-// catalogs with i18n.
 type Warning struct {
-	Camera   string // empty when the value came from dwnvr.yaml
-	Field    string // as written in the file: "quotaMB", "defaults.quotaMB"
-	Value    any
-	Accepted string // the recommendation: "de 10 a 300 s"
-	InEffect any    // what took effect instead
-}
-
-// Text is the sentence for whoever can fix it right away; the API rejects
-// with it.
-func (a Warning) Text() string {
-	return fmt.Sprintf("%s %v fora do aceito: use %s", a.Field, a.Value, a.Accepted)
+	Camera string // empty when the value came from dwnvr.yaml
+	// Problem is the sentence for whoever can fix it, with the field, the
+	// value and the recommendation; the API rejects the camera with it.
+	Problem *message.Message
+	// InEffect is what took effect instead. Only the log says it.
+	InEffect any
 }
 
 // check swaps every out-of-range value in defaults and storage for the code's
@@ -277,42 +269,44 @@ func (a Warning) Text() string {
 func (c *Config) check() []Warning {
 	p := defaults()
 	var av []Warning
-	checkRange(&av, Warning{Field: "server.loginAttemptsPerMinute"}, &c.Server.LoginAttemptsPerMinute,
+	checkRange(&av, "", "server.loginAttemptsPerMinute", &c.Server.LoginAttemptsPerMinute,
 		LoginAttemptsPerMinuteRange, p.Server.LoginAttemptsPerMinute, p.Server.LoginAttemptsPerMinute)
 	if _, err := Prefixes(c.Server.TrustedProxies); err != nil {
-		av = append(av, Warning{Field: "server.trustedProxies", Value: c.Server.TrustedProxies,
-			Accepted: "endereços IP ou redes CIDR, como 172.16.0.0/12", InEffect: p.Server.TrustedProxies})
+		av = append(av, Warning{InEffect: p.Server.TrustedProxies, Problem: message.Plain(fmt.Sprintf(
+			"server.trustedProxies %v not accepted: use IP addresses or CIDR networks, like 172.16.0.0/12",
+			c.Server.TrustedProxies))})
 		c.Server.TrustedProxies = p.Server.TrustedProxies
 	}
 	if e, ok := checkPublicURL(c.Server.PublicURL); ok {
 		c.Server.PublicURL = e
 	} else {
-		av = append(av, Warning{Field: "server.publicUrl", Value: c.Server.PublicURL,
-			Accepted: "o endereço do dwnvr, como https://dwnvr.exemplo.ts.net",
-			InEffect: "nenhum: o e-mail de alerta sai sem o botão"})
+		av = append(av, Warning{InEffect: "none: the alert e-mail goes out without the button",
+			Problem: message.Plain(fmt.Sprintf(
+				"server.publicUrl %q not accepted: use dwnvr's address, like https://dwnvr.example.ts.net",
+				c.Server.PublicURL))})
 		c.Server.PublicURL = p.Server.PublicURL
 	}
-	checkRange(&av, Warning{Field: "storage.minFreeMB"}, &c.Storage.MinFreeMB,
+	checkRange(&av, "", "storage.minFreeMB", &c.Storage.MinFreeMB,
 		MinFreeMBRange, p.Storage.MinFreeMB, p.Storage.MinFreeMB)
 
 	d, pd := &c.Defaults, p.Defaults
-	checkRange(&av, Warning{Field: "defaults.segmentSeconds"}, &d.SegmentSeconds,
+	checkRange(&av, "", "defaults.segmentSeconds", &d.SegmentSeconds,
 		SegmentSecondsRange, pd.SegmentSeconds, pd.SegmentSeconds)
-	checkRange(&av, Warning{Field: "defaults.quotaMB"}, &d.QuotaMB, QuotaMBRange, pd.QuotaMB, pd.QuotaMB)
-	checkRange(&av, Warning{Field: "defaults.maxDays"}, &d.MaxDays, MaxDaysRange, pd.MaxDays, pd.MaxDays)
-	checkRange(&av, Warning{Field: "defaults.stallSeconds"}, &d.StallSeconds,
+	checkRange(&av, "", "defaults.quotaMB", &d.QuotaMB, QuotaMBRange, pd.QuotaMB, pd.QuotaMB)
+	checkRange(&av, "", "defaults.maxDays", &d.MaxDays, MaxDaysRange, pd.MaxDays, pd.MaxDays)
+	checkRange(&av, "", "defaults.stallSeconds", &d.StallSeconds,
 		StallSecondsRange, pd.StallSeconds, pd.StallSeconds)
 	if !validAudio(d.Audio) {
-		av = append(av, Warning{Field: "defaults.audio", Value: d.Audio,
-			Accepted: acceptedAudio, InEffect: pd.Audio})
+		av = append(av, Warning{InEffect: pd.Audio,
+			Problem: unknownValue("defaults.audio", d.Audio, audioModes)})
 		d.Audio = pd.Audio
 	}
 	if _, ok := detect.Methods[d.DetectMethod]; !ok {
-		av = append(av, Warning{Field: "defaults.detectMethod", Value: d.DetectMethod,
-			Accepted: acceptedMethods(), InEffect: pd.DetectMethod})
+		av = append(av, Warning{InEffect: pd.DetectMethod,
+			Problem: unknownValue("defaults.detectMethod", d.DetectMethod, methodNames())})
 		d.DetectMethod = pd.DetectMethod
 	}
-	checkRange(&av, Warning{Field: "defaults.detectSensitivity"}, &d.DetectSensitivity,
+	checkRange(&av, "", "defaults.detectSensitivity", &d.DetectSensitivity,
 		sensitivityRange, pd.DetectSensitivity, pd.DetectSensitivity)
 	return av
 }
@@ -344,37 +338,34 @@ func checkPublicURL(e string) (string, bool) {
 // default to stand in for it. See ValidateCameraID.
 func (c *Config) CheckCamera(cam Camera) (Camera, []Warning) {
 	var av []Warning
-	base := func(field string) Warning { return Warning{Camera: cam.ID, Field: field} }
 
 	// Zero in any field is "use the default", and so it's never invalid.
 	if cam.QuotaMB != 0 {
-		checkRange(&av, base("quotaMB"), &cam.QuotaMB, QuotaMBRange, 0, c.Defaults.QuotaMB)
+		checkRange(&av, cam.ID, "quotaMB", &cam.QuotaMB, QuotaMBRange, 0, c.Defaults.QuotaMB)
 	}
 	if cam.SegmentSeconds != 0 {
-		checkRange(&av, base("segmentSeconds"), &cam.SegmentSeconds,
+		checkRange(&av, cam.ID, "segmentSeconds", &cam.SegmentSeconds,
 			SegmentSecondsRange, 0, c.Defaults.SegmentSeconds)
 	}
 	if cam.MaxDays != 0 {
-		checkRange(&av, base("maxDays"), &cam.MaxDays, MaxDaysRange, 0, c.Defaults.MaxDays)
+		checkRange(&av, cam.ID, "maxDays", &cam.MaxDays, MaxDaysRange, 0, c.Defaults.MaxDays)
 	}
 	if cam.StallSeconds != 0 {
-		checkRange(&av, base("stallSeconds"), &cam.StallSeconds,
+		checkRange(&av, cam.ID, "stallSeconds", &cam.StallSeconds,
 			StallSecondsRange, 0, c.Defaults.StallSeconds)
 	}
 	if cam.Audio != "" && !validAudio(cam.Audio) {
-		a := base("audio")
-		a.Value, a.Accepted, a.InEffect = cam.Audio, acceptedAudio, c.Defaults.Audio
-		av = append(av, a)
+		av = append(av, Warning{Camera: cam.ID, InEffect: c.Defaults.Audio,
+			Problem: unknownValue("audio", cam.Audio, audioModes)})
 		cam.Audio = ""
 	}
 	if _, ok := detect.Methods[cam.DetectMethod]; cam.DetectMethod != "" && !ok {
-		a := base("detectMethod")
-		a.Value, a.Accepted, a.InEffect = cam.DetectMethod, acceptedMethods(), c.Defaults.DetectMethod
-		av = append(av, a)
+		av = append(av, Warning{Camera: cam.ID, InEffect: c.Defaults.DetectMethod,
+			Problem: unknownValue("detectMethod", cam.DetectMethod, methodNames())})
 		cam.DetectMethod = ""
 	}
 	if cam.DetectSensitivity != 0 {
-		checkRange(&av, base("detectSensitivity"), &cam.DetectSensitivity,
+		checkRange(&av, cam.ID, "detectSensitivity", &cam.DetectSensitivity,
 			sensitivityRange, 0, c.Defaults.DetectSensitivity)
 	}
 	cam.Areas = checkAreas(cam, &av)
@@ -386,13 +377,17 @@ func (c *Config) CheckCamera(cam Camera) (Camera, []Warning) {
 // `replacement` and becomes a Warning that says what took effect,
 // `inEffect`. On the camera the two differ (the replacement is zero, and the
 // default is what applies); in dwnvr.yaml they're the same number.
-func checkRange[T int | int64](av *[]Warning, a Warning, v *T, f Range, replacement, inEffect T) {
+func checkRange[T int | int64](av *[]Warning, camera, field string, v *T, f Range, replacement, inEffect T) {
 	if f.Contains(int64(*v)) {
 		return
 	}
-	a.Value, a.Accepted, a.InEffect = *v, f.String(), inEffect
-	*av = append(*av, a)
+	*av = append(*av, Warning{Camera: camera, Problem: f.reject(field, *v), InEffect: inEffect})
 	*v = replacement
+}
+
+// unknownValue rejects a value that isn't in the list of accepted ones.
+func unknownValue(field, value string, accepted []string) *message.Message {
+	return msgValueUnknown.With(message.Params{"field": field, "value": value, "accepted": accepted})
 }
 
 // Prefixes reads the server.trustedProxies list. Each item is a CIDR network
@@ -413,23 +408,17 @@ func Prefixes(items []string) ([]netip.Prefix, error) {
 	return ps, nil
 }
 
-const acceptedAudio = "none, flac ou aac"
+var audioModes = []string{AudioNone, AudioFLAC, AudioAAC}
 
-func validAudio(mode string) bool {
-	switch mode {
-	case AudioNone, AudioFLAC, AudioAAC:
-		return true
-	}
-	return false
-}
+func validAudio(mode string) bool { return slices.Contains(audioModes, mode) }
 
-func acceptedMethods() string {
+func methodNames() []string {
 	names := make([]string, 0, len(detect.Methods))
 	for n := range detect.Methods {
 		names = append(names, n)
 	}
-	sort.Strings(names)
-	return strings.Join(names, " ou ")
+	slices.Sort(names)
+	return names
 }
 
 // CamerasPath is the path of cameras.json, next to dwnvr.yaml.
@@ -630,20 +619,18 @@ func (c *Config) SessionSecret() ([]byte, error) {
 // ValidateCameraID rejects names that would become a dangerous path: the
 // camera ID is used directly as a directory name inside storage. It also
 // rejects the comma, which separates IDs in the API lists (`cams=a,b`).
-//
-// Its errors are in pt-BR because the API shows them on screen.
 func ValidateCameraID(id string) error {
 	if id == "" {
-		return errors.New("id vazio")
+		return msgCameraIDEmpty.New()
 	}
 	if id != filepath.Base(id) || id == "." || id == ".." {
-		return fmt.Errorf("id %q inválido: não pode conter caminho", id)
+		return msgCameraIDPath.With(message.Params{"id": id})
 	}
 	if strings.ContainsAny(id, `/\:`) {
-		return fmt.Errorf("id %q inválido: contém separador de caminho", id)
+		return msgCameraIDSeparator.With(message.Params{"id": id})
 	}
 	if strings.Contains(id, ",") {
-		return fmt.Errorf("id %q inválido: não pode conter vírgula", id)
+		return msgCameraIDComma.With(message.Params{"id": id})
 	}
 	return nil
 }

@@ -70,14 +70,14 @@ func TestBadAreaComesOutWithWarning(t *testing.T) {
 		bad      Area
 		accepted string
 	}{
-		"nome vazio":     {Area{ID: "x1", Name: "  ", Points: square}, "nome"},
-		"nome repetido":  {Area{ID: "x1", Name: " portão ", Points: square}, "não se repita"},
-		"id repetido":    {Area{ID: "boa", Name: "Outra", Points: square}, "id que não se repita"},
-		"id com barra":   {Area{ID: "a/b", Name: "Outra", Points: square}, "letras minúsculas"},
-		"id vazio":       {Area{Name: "Outra", Points: square}, "letras minúsculas"},
-		"regra estranha": {Area{ID: "x1", Name: "Outra", Rule: "inside", Points: square}, "foot ou touch"},
-		"dois pontos":    {Area{ID: "x1", Name: "Outra", Points: square[:2]}, "pontos"},
-		"fora do quadro": {Area{ID: "x1", Name: "Outra", Points: []area.Point{{0, 0}, {1.2, 0}, {0, 1}}}, "de 0 a 1"},
+		"nome vazio":     {Area{ID: "x1", Name: "  ", Points: square}, "a name that isn't empty"},
+		"nome repetido":  {Area{ID: "x1", Name: " portão ", Points: square}, "name that doesn't repeat"},
+		"id repetido":    {Area{ID: "boa", Name: "Outra", Points: square}, "id that doesn't repeat"},
+		"id com barra":   {Area{ID: "a/b", Name: "Outra", Points: square}, "lowercase letters"},
+		"id vazio":       {Area{Name: "Outra", Points: square}, "lowercase letters"},
+		"regra estranha": {Area{ID: "x1", Name: "Outra", Rule: "inside", Points: square}, "foot or touch"},
+		"dois pontos":    {Area{ID: "x1", Name: "Outra", Points: square[:2]}, "points"},
+		"fora do quadro": {Area{ID: "x1", Name: "Outra", Points: []area.Point{{0, 0}, {1.2, 0}, {0, 1}}}, "from 0 to 1"},
 	}
 	cfg := &Config{}
 	for name, c := range cases {
@@ -90,7 +90,7 @@ func TestBadAreaComesOutWithWarning(t *testing.T) {
 				t.Fatalf("%d warnings: %+v", len(warnings), warnings)
 			}
 			a := warnings[0]
-			if a.Camera != "cam_a" || a.Field != "areas[1]" || !strings.Contains(a.Accepted, c.accepted) {
+			if a.Camera != "cam_a" || fieldOf(a) != "areas[1]" || !strings.Contains(a.Problem.Text, c.accepted) {
 				t.Errorf("warning %+v, want areas[1] with %q", a, c.accepted)
 			}
 		})

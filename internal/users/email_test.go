@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // TestEmailOnlyTheAddress: the e-mail is a single address, without a name
@@ -90,7 +92,7 @@ func TestBadEmailInFileDoesNotVanish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(warnings) != 2 || !strings.Contains(warnings[0], "maria") || !strings.Contains(warnings[1], `o mesmo de "joao"`) {
+	if len(warnings) != 2 || !strings.Contains(warnings[0].Text, "maria") || !strings.Contains(warnings[1].Text, `the same as "joao"`) {
 		t.Errorf("warnings %q", warnings)
 	}
 	maria, _ := c.Find("maria")
@@ -144,8 +146,10 @@ func TestFindByEmail(t *testing.T) {
 		}
 	}
 	// A repeat only EqualFold matches ("s" and "ſ") gets a warning too.
-	for _, from := range []string{`o mesmo de "joao"`, `o mesmo de "os"`} {
-		if !slices.ContainsFunc(warnings, func(a string) bool { return strings.Contains(a, from+", e nenhum dos dois entra pelo e-mail") }) {
+	for _, from := range []string{`the same as "joao"`, `the same as "os"`} {
+		if !slices.ContainsFunc(warnings, func(m *message.Message) bool {
+			return strings.Contains(m.Text, from+"'s, and neither of them signs in by e-mail")
+		}) {
 			t.Errorf("without the warning %q: %q", from, warnings)
 		}
 	}
@@ -157,7 +161,7 @@ func TestFindByEmail(t *testing.T) {
 	if u, ok := c.FindByEmail("JOAO@exemplo.com"); !ok || u.Username != "joao" {
 		t.Errorf("joao after removing the repeat: %+v, %v", u, ok)
 	}
-	if av := c.Warnings(); len(av) != 2 || !strings.Contains(av[0], `"Zé"`) {
+	if av := c.Warnings(); len(av) != 2 || !strings.Contains(av[0].Text, `"Zé"`) {
 		t.Errorf("warnings after removing the repeat: %q", av)
 	}
 }

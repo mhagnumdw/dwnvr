@@ -16,6 +16,7 @@ import (
 	"github.com/mhagnumdw/dwnvr/internal/area"
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/detect"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/store"
 )
 
@@ -86,7 +87,7 @@ type detectionsPage struct {
 func (s *Server) handleDetections(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Has("before") && q.Has("after") {
-		writeError(w, http.StatusBadRequest, "use before ou after, não os dois")
+		writeError(w, http.StatusBadRequest, msgBeforeAndAfter.New())
 		return
 	}
 	descending := !q.Has("after")
@@ -98,7 +99,7 @@ func (s *Server) handleDetections(w http.ResponseWriter, r *http.Request) {
 	if q.Has(name) {
 		v, err := strconv.ParseInt(q.Get(name), 10, 64)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "parâmetro "+name+" inválido")
+			writeError(w, http.StatusBadRequest, msgParamInvalid.With(message.Params{"name": name}))
 			return
 		}
 		cursor = v
@@ -109,7 +110,7 @@ func (s *Server) handleDetections(w http.ResponseWriter, r *http.Request) {
 		v, err := strconv.Atoi(q.Get("limit"))
 		if err != nil || v < 1 || v > maxDetectionsLimit {
 			writeError(w, http.StatusBadRequest,
-				fmt.Sprintf("parâmetro limit inválido (de 1 a %d)", maxDetectionsLimit))
+				msgParamLimit.With(message.Params{"max": maxDetectionsLimit}))
 			return
 		}
 		limit = v
@@ -117,13 +118,13 @@ func (s *Server) handleDetections(w http.ResponseWriter, r *http.Request) {
 
 	cams, filter, err := s.filterFromQuery(q)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 
 	page, err := detectionsPageOf(cams, filter, cursor, descending, limit)
 	if err != nil {
-		s.fail(w, "lendo as detecções", err)
+		s.fail(w, msgReadingDetections, err)
 		return
 	}
 	writeJSON(w, page)
@@ -139,13 +140,13 @@ func (s *Server) handleDetections(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDetectionDays(w http.ResponseWriter, r *http.Request) {
 	cams, filter, err := s.filterFromQuery(r.URL.Query())
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 
 	days, perDay, err := daysWithDetection(cams, filter)
 	if err != nil {
-		s.fail(w, "lendo os dias com detecção", err)
+		s.fail(w, msgReadingDays, err)
 		return
 	}
 	writeJSON(w, map[string]any{"days": days, "detectionsPerDay": perDay})
@@ -398,7 +399,7 @@ func (s *Server) filterFromQuery(q url.Values) ([]*store.Camera, objectFilter, e
 	}
 	if q.Has("alert") {
 		if q.Get("alert") != "1" {
-			return nil, f, errors.New("parâmetro alert inválido (só alert=1)")
+			return nil, f, msgParamAlert.New()
 		}
 		f.alertsOnly = true
 	}
@@ -412,7 +413,7 @@ func (s *Server) filterFromQuery(q url.Values) ([]*store.Camera, objectFilter, e
 	}
 	if !q.Has("area") {
 		if q.Has("rule") {
-			return nil, f, errors.New("parâmetro rule sem area")
+			return nil, f, msgParamRule.New()
 		}
 		return cams, f, nil
 	}
@@ -422,7 +423,7 @@ func (s *Server) filterFromQuery(q url.Values) ([]*store.Camera, objectFilter, e
 		return nil, f, err
 	}
 	if !s.knownCamera(cam) {
-		return nil, f, fmt.Errorf("câmera %q da área não cadastrada", cam)
+		return nil, f, msgCameraOfArea.With(message.Params{"camera": cam})
 	}
 	rule, err := area.NewRule(q.Get("rule"))
 	if err != nil {
@@ -444,26 +445,26 @@ func (s *Server) filterRegisteredAreas(f *objectFilter, list string) error {
 	for item := range strings.SplitSeq(list, ",") {
 		camID, id, ok := strings.Cut(item, "/")
 		if !ok || camID == "" || id == "" {
-			return fmt.Errorf("parâmetro areas inválido: %q não é <câmera>/<id>", item)
+			return msgParamAreas.With(message.Params{"item": item})
 		}
 		cam, ok := registry[camID]
 		if !ok {
-			return fmt.Errorf("câmera %q da área não cadastrada", camID)
+			return msgCameraOfArea.With(message.Params{"camera": camID})
 		}
 		i := slices.IndexFunc(cam.Areas, func(a config.Area) bool { return a.ID == id })
 		if i < 0 {
-			return fmt.Errorf("a câmera %q não tem a área %q", camID, id)
+			return msgCameraWithoutIt.With(message.Params{"camera": camID, "area": id})
 		}
 		// The registry has already gone through CheckCamera: the rule and the
 		// points are valid.
 		cad := cam.Areas[i]
 		rule, err := area.NewRule(cad.Rule)
 		if err != nil {
-			return fmt.Errorf("área %q da câmera %q: %w", id, camID, err)
+			return msgStoredAreaBroken.With(message.Params{"area": id, "camera": camID, "reason": message.From(err)})
 		}
 		a, err := area.New(cad.Points)
 		if err != nil {
-			return fmt.Errorf("área %q da câmera %q: %w", id, camID, err)
+			return msgStoredAreaBroken.With(message.Params{"area": id, "camera": camID, "reason": message.From(err)})
 		}
 		f.add(camID, areaWithRule{rule: rule, area: a})
 	}
@@ -475,25 +476,24 @@ func (s *Server) filterRegisteredAreas(f *objectFilter, list string) error {
 func filterArea(v string) (string, area.Area, error) {
 	i := strings.LastIndexByte(v, ':')
 	if i <= 0 {
-		return "", area.Area{}, errors.New("parâmetro area inválido: use <câmera>:<x>,<y>,<x>,<y> e assim por diante")
+		return "", area.Area{}, msgParamAreaFormat.New()
 	}
 	cam, numbers := v[:i], strings.Split(v[i+1:], ",")
 	if len(numbers)%2 != 0 {
-		return "", area.Area{}, errors.New("parâmetro area inválido: X e Y vão aos pares")
+		return "", area.Area{}, msgParamAreaPairs.New()
 	}
 	points := make([]area.Point, 0, len(numbers)/2)
 	for j := 0; j < len(numbers); j += 2 {
 		x, errX := strconv.Atoi(numbers[j])
 		y, errY := strconv.Atoi(numbers[j+1])
 		if errX != nil || errY != nil || x < 0 || x > 1000 || y < 0 || y > 1000 {
-			return "", area.Area{}, fmt.Errorf("parâmetro area inválido: %q,%q não são milésimos de 0 a 1000",
-				numbers[j], numbers[j+1])
+			return "", area.Area{}, msgParamAreaValues.With(message.Params{"x": numbers[j], "y": numbers[j+1]})
 		}
 		points = append(points, area.Point{float64(x) / 1000, float64(y) / 1000})
 	}
 	a, err := area.New(points)
 	if err != nil {
-		return "", area.Area{}, fmt.Errorf("parâmetro area inválido: %w", err)
+		return "", area.Area{}, msgParamAreaPoints.With(message.Params{"reason": message.From(err)})
 	}
 	return cam, a, nil
 }
@@ -511,7 +511,7 @@ func (s *Server) filterCameras(list string) ([]*store.Camera, error) {
 	}
 	for id := range strings.SplitSeq(list, ",") {
 		if !s.knownCamera(id) {
-			return nil, fmt.Errorf("câmera %q não cadastrada", id)
+			return nil, msgCameraUnknown.With(message.Params{"camera": id})
 		}
 		out = append(out, s.store.Camera(id))
 	}
@@ -527,7 +527,7 @@ func filterFamilies(list string) (map[string]bool, error) {
 	out := map[string]bool{}
 	for f := range strings.SplitSeq(list, ",") {
 		if !slices.Contains(detect.Families, detect.Family(f)) {
-			return nil, fmt.Errorf("família %q desconhecida", f)
+			return nil, msgFamilyUnknown.With(message.Params{"family": f})
 		}
 		out[f] = true
 	}
@@ -543,28 +543,28 @@ func filterFamilies(list string) (map[string]bool, error) {
 func (s *Server) handleDetectionFrame(w http.ResponseWriter, r *http.Request) {
 	cam, err := s.camParam(r)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, message.From(err))
 		return
 	}
 	t, err := strconv.ParseInt(r.URL.Query().Get("t"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "parâmetro t inválido")
+		writeError(w, http.StatusBadRequest, msgParamInvalid.With(message.Params{"name": "t"}))
 		return
 	}
 
 	f, err := os.Open(cam.FramePath(time.UnixMilli(t).Format(store.DayLayout), t))
 	if errors.Is(err, os.ErrNotExist) {
-		writeError(w, http.StatusNotFound, "detecção sem quadro")
+		writeError(w, http.StatusNotFound, msgNoFrame.New())
 		return
 	}
 	if err != nil {
-		s.fail(w, "abrindo o quadro", err)
+		s.fail(w, msgOpeningFrame, err)
 		return
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		s.fail(w, "abrindo o quadro", err)
+		s.fail(w, msgOpeningFrame, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

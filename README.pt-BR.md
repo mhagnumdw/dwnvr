@@ -688,6 +688,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   │   ├── live.go         proxy do go2rtc, com a credencial ficando no servidor
 │   │   ├── diagnostics_server.go   a máquina que grava, para o Diagnóstico: temperatura, memória, storage, go2rtc, detector
 │   │   ├── diagnostics_process.go  o próprio dwnvr, para o Diagnóstico: CPU, memória, arquivos abertos, UID
+│   │   ├── messages.go     o que a API diz à tela, com o código de cada mensagem
 │   │   ├── web.go          serve a SPA embutida
 │   │   └── dist/           build da interface, versionado (ver web/README.md)
 │   ├── alert/              quando a detecção vira alerta, o registro e o contrato dos meios de envio
@@ -706,6 +707,7 @@ visão, mora fora do binário, no container opcional `dwnvr-detect`.
 │   │   └── fixinit.go      troca os parameter sets do init pelos que vêm no stream
 │   ├── go2rtc/             cliente da API do go2rtc e do stream fMP4
 │   ├── logbuf/             guarda em memória os últimos avisos e erros do log, para o Diagnóstico
+│   ├── message/            o que o servidor diz à tela: um código, os parâmetros e o texto em inglês
 │   ├── ratelimit/          o limite de requisições por cliente (GCRA), que o login usa
 │   ├── recorder/           um recorder por câmera: corta em keyframe e grava
 │   ├── retention/          apaga o mais antigo quando cota, idade ou disco estouram

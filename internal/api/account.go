@@ -2,11 +2,11 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
 
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
@@ -38,7 +38,7 @@ func (s *Server) handleAccount(w http.ResponseWriter, r *http.Request) {
 func (s *Server) accountResponse(w http.ResponseWriter, username string) {
 	p, ok := s.who(username)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "não autenticado")
+		writeError(w, http.StatusUnauthorized, msgNotAuthenticated.New())
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "user": p})
@@ -53,7 +53,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	p := personOf(r)
 	if p.Owner {
-		writeError(w, http.StatusConflict, "a senha do dono fica no dwnvr.yaml, e se troca lá")
+		writeError(w, http.StatusConflict, msgOwnerPassInYAML.New())
 		return
 	}
 	var req struct {
@@ -68,12 +68,12 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return // the browser gave up in the queue
 	}
 	if err != nil {
-		s.reject(w, "trocando a senha", err)
+		s.reject(w, msgChangingPass, err)
 		return
 	}
 	newOne, ok := s.who(u.Username)
 	if !ok {
-		s.fail(w, "abrindo a sessão de quem acabou de trocar a senha", errors.New("person vanished"))
+		s.fail(w, msgSessionAfterPass, errors.New("person vanished"))
 		return
 	}
 	s.setSessionCookie(w, r, newOne)
@@ -99,7 +99,7 @@ func (s *Server) handleChangeName(w http.ResponseWriter, r *http.Request) {
 	}
 	p := personOf(r)
 	if _, err := s.users.Rename(p.Username, req.Name); err != nil {
-		s.reject(w, "trocando o nome", err)
+		s.reject(w, msgChangingName, err)
 		return
 	}
 	s.accountResponse(w, p.Username)
@@ -115,15 +115,15 @@ func (s *Server) handleChangeAvatar(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			writeError(w, http.StatusRequestEntityTooLarge,
-				fmt.Sprintf("a foto passa de %d KB", users.MaxAvatarBytes>>10))
+				users.MsgAvatarTooLarge.With(message.Params{"maxKB": users.MaxAvatarBytes >> 10}))
 			return
 		}
-		writeError(w, http.StatusBadRequest, "corpo inválido")
+		writeError(w, http.StatusBadRequest, msgInvalidBody.New())
 		return
 	}
 	p := personOf(r)
 	if _, err := s.users.SetAvatar(p.Username, b); err != nil {
-		s.reject(w, "guardando a foto", err)
+		s.reject(w, msgSavingAvatar, err)
 		return
 	}
 	s.accountResponse(w, p.Username)
@@ -136,7 +136,7 @@ func (s *Server) handleRemoveAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	p := personOf(r)
 	if err := s.users.RemoveAvatar(p.Username); err != nil {
-		s.reject(w, "tirando a foto", err)
+		s.reject(w, msgRemovingAvatar, err)
 		return
 	}
 	s.accountResponse(w, p.Username)
@@ -155,18 +155,18 @@ func (s *Server) handleAvatar(w http.ResponseWriter, r *http.Request) {
 		err = users.ErrNoAvatar
 	}
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		writeError(w, http.StatusNotFound, message.From(err))
 		return
 	}
 	f, err := os.Open(filePath)
 	if err != nil {
-		s.fail(w, "abrindo a foto", err)
+		s.fail(w, msgOpeningAvatar, err)
 		return
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		s.fail(w, "abrindo a foto", err)
+		s.fail(w, msgOpeningAvatar, err)
 		return
 	}
 	h := w.Header()

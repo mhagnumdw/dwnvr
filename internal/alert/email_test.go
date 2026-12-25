@@ -9,6 +9,7 @@ import (
 
 	"github.com/mhagnumdw/dwnvr/internal/config"
 	"github.com/mhagnumdw/dwnvr/internal/email"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // fakeSender keeps the ready message, which is what the notifier delivers.
@@ -38,10 +39,10 @@ func TestEmailNeedsBothThings(t *testing.T) {
 		{"without the list", config.Config{SMTP: smtp}, false, []string{"alerts.email.to"}},
 		{"without smtp", config.Config{Alerts: config.Alerts{Email: config.AlertsEmail{To: to}}}, false,
 			[]string{"smtp"}},
-		{"smtp rejected", config.Config{SMTP: config.SMTP{Host: "smtp.exemplo.com", Problem: "smtp.from vazio"},
+		{"smtp rejected", config.Config{SMTP: config.SMTP{Host: "smtp.exemplo.com", Problem: message.Plain("smtp.from empty")},
 			Alerts: config.Alerts{Email: config.AlertsEmail{To: to}}}, false,
 			[]string{"smtp"}},
-		{"smtp rejected and without the list", config.Config{SMTP: config.SMTP{Problem: "smtp.host vazio"}}, false,
+		{"smtp rejected and without the list", config.Config{SMTP: config.SMTP{Problem: message.Plain("smtp.host empty")}}, false,
 			[]string{"alerts.email.to", "smtp"}},
 		{"with both", config.Config{SMTP: smtp, Alerts: config.Alerts{Email: config.AlertsEmail{To: to}},
 			Server: config.Server{PublicURL: "https://dwnvr.exemplo.com"}}, true, nil},

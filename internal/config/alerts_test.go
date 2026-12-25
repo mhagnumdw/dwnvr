@@ -43,19 +43,19 @@ func TestBadAlertComesOutWithWarning(t *testing.T) {
 	}{
 		"família desconhecida": {
 			CameraAlert{Enabled: true, Families: []detect.Family{detect.Person, "gente"}},
-			"alert.families[1]", "person, vehicle, animal", []detect.Family{detect.Person}, nil,
+			"alert.families[1]", "person, vehicle or animal", []detect.Family{detect.Person}, nil,
 		},
 		"família repetida": {
 			CameraAlert{Enabled: true, Families: []detect.Family{detect.Person, detect.Person}},
-			"alert.families[1]", "não se repita", []detect.Family{detect.Person}, nil,
+			"alert.families[1]", "doesn't repeat", []detect.Family{detect.Person}, nil,
 		},
 		"área que não existe": {
 			CameraAlert{Enabled: true, Families: []detect.Family{detect.Person}, Areas: []string{"k3f9a2", "sumiu"}},
-			"alert.areas[1]", "área desta câmera", []detect.Family{detect.Person}, []string{"k3f9a2"},
+			"alert.areas[1]", "area of this camera", []detect.Family{detect.Person}, []string{"k3f9a2"},
 		},
 		"área repetida": {
 			CameraAlert{Enabled: true, Families: []detect.Family{detect.Person}, Areas: []string{"k3f9a2", "k3f9a2"}},
-			"alert.areas[1]", "não se repita", []detect.Family{detect.Person}, []string{"k3f9a2"},
+			"alert.areas[1]", "doesn't repeat", []detect.Family{detect.Person}, []string{"k3f9a2"},
 		},
 	}
 	cfg := &Config{}
@@ -74,7 +74,7 @@ func TestBadAlertComesOutWithWarning(t *testing.T) {
 				t.Fatalf("%d warnings: %+v", len(warnings), warnings)
 			}
 			a := warnings[0]
-			if a.Camera != "cam_a" || a.Field != c.field || !strings.Contains(a.Accepted, c.accepted) {
+			if a.Camera != "cam_a" || fieldOf(a) != c.field || !strings.Contains(a.Problem.Text, c.accepted) {
 				t.Errorf("warning %+v, want %s with %q", a, c.field, c.accepted)
 			}
 		})
@@ -94,7 +94,7 @@ func TestAlertWithoutFamilyIsDisabled(t *testing.T) {
 			if cam.Alert.Enabled {
 				t.Error("the alert stayed on without a family")
 			}
-			if len(warnings) == 0 || warnings[len(warnings)-1].Field != "alert.families" {
+			if len(warnings) == 0 || fieldOf(warnings[len(warnings)-1]) != "alert.families" {
 				t.Errorf("warnings %+v, want them to end with alert.families", warnings)
 			}
 		})
@@ -116,7 +116,7 @@ func TestAlertWithoutItsAreasIsDisabled(t *testing.T) {
 			if cam.Alert.Enabled {
 				t.Errorf("the alert stayed on: %+v", cam.Alert)
 			}
-			if len(warnings) == 0 || warnings[len(warnings)-1].Field != "alert.areas" {
+			if len(warnings) == 0 || fieldOf(warnings[len(warnings)-1]) != "alert.areas" {
 				t.Errorf("warnings %+v, want them to end with alert.areas", warnings)
 			}
 		})
@@ -187,21 +187,21 @@ func TestBadScheduleComesOutWithWarning(t *testing.T) {
 		kept     []AlertSchedule
 	}{
 		"sem dia": {AlertSchedule{From: "01:00", To: "02:00"},
-			"alert.schedules[1].days", "pelo menos um dia", []AlertSchedule{night}},
+			"alert.schedules[1].days", "at least one day", []AlertSchedule{night}},
 		"dia 7": {AlertSchedule{Days: []time.Weekday{1, 7}, From: "01:00", To: "02:00"},
-			"alert.schedules[1].days[1]", "de 0 (domingo) a 6 (sábado)", []AlertSchedule{night}},
+			"alert.schedules[1].days[1]", "from 0 (Sunday) to 6 (Saturday)", []AlertSchedule{night}},
 		"dia negativo": {AlertSchedule{Days: []time.Weekday{-1}, From: "01:00", To: "02:00"},
-			"alert.schedules[1].days[0]", "de 0 (domingo) a 6 (sábado)", []AlertSchedule{night}},
+			"alert.schedules[1].days[0]", "from 0 (Sunday) to 6 (Saturday)", []AlertSchedule{night}},
 		"hora sem o zero": {AlertSchedule{Days: []time.Weekday{1}, From: "9:00", To: "10:00"},
 			"alert.schedules[1].from", "HH:MM", []AlertSchedule{night}},
 		"24:00": {AlertSchedule{Days: []time.Weekday{1}, From: "23:00", To: "24:00"},
 			"alert.schedules[1].to", "HH:MM", []AlertSchedule{night}},
 		"até igual ao de": {AlertSchedule{Days: []time.Weekday{1}, From: "10:00", To: "10:00"},
-			"alert.schedules[1].to", "depois do from 10:00", []AlertSchedule{night}},
+			"alert.schedules[1].to", "after the from 10:00", []AlertSchedule{night}},
 		"atravessa a meia-noite": {AlertSchedule{Days: []time.Weekday{1}, From: "22:00", To: "06:00"},
-			"alert.schedules[1].to", "a noite são dois horários", []AlertSchedule{night}},
+			"alert.schedules[1].to", "the night is two schedules", []AlertSchedule{night}},
 		"dia repetido": {AlertSchedule{Days: []time.Weekday{1, 2, 1}, From: "01:00", To: "02:00"},
-			"alert.schedules[1].days[2]", "não se repita", []AlertSchedule{night,
+			"alert.schedules[1].days[2]", "doesn't repeat", []AlertSchedule{night,
 				{Days: []time.Weekday{1, 2}, From: "01:00", To: "02:00"}}},
 	}
 	cfg := &Config{}
@@ -222,7 +222,7 @@ func TestBadScheduleComesOutWithWarning(t *testing.T) {
 				t.Fatalf("%d warnings: %+v", len(warnings), warnings)
 			}
 			a := warnings[0]
-			if a.Camera != "cam_a" || a.Field != c.field || !strings.Contains(a.Accepted, c.accepted) {
+			if a.Camera != "cam_a" || fieldOf(a) != c.field || !strings.Contains(a.Problem.Text, c.accepted) {
 				t.Errorf("warning %+v, want %s with %q", a, c.field, c.accepted)
 			}
 		})
@@ -243,7 +243,7 @@ func TestSchedulesBeyondTheCap(t *testing.T) {
 		t.Errorf("%d schedules kept, on %v", len(cam.Alert.Schedules), cam.Alert.Enabled)
 	}
 	field := fmt.Sprintf("alert.schedules[%d]", MaxAlertSchedules)
-	if len(warnings) != 1 || warnings[0].Field != field {
+	if len(warnings) != 1 || fieldOf(warnings[0]) != field {
 		t.Errorf("warnings %+v, want one on %s", warnings, field)
 	}
 }
@@ -258,7 +258,7 @@ func TestAlertWithoutValidScheduleIsDisabled(t *testing.T) {
 	if cam.Alert.Enabled || len(cam.Alert.Schedules) != 0 {
 		t.Errorf("alert %+v", cam.Alert)
 	}
-	if len(warnings) != 2 || warnings[1].Field != "alert.schedules" {
+	if len(warnings) != 2 || fieldOf(warnings[1]) != "alert.schedules" {
 		t.Errorf("warnings %+v, want them to end with alert.schedules", warnings)
 	}
 }
@@ -313,8 +313,8 @@ alerts:
 	if want := []string{"fulano@exemplo.com", "beltrano@exemplo.com"}; !slices.Equal(e.To, want) {
 		t.Errorf("to %q, expected %q", e.To, want)
 	}
-	if len(e.Warnings) != 2 || !strings.Contains(e.Warnings[0], `"Ciclana <ciclana@exemplo.com>"`) ||
-		!strings.Contains(e.Warnings[1], `"sem-arroba"`) {
+	if len(e.Warnings) != 2 || !strings.Contains(e.Warnings[0].Text, `"Ciclana <ciclana@exemplo.com>"`) ||
+		!strings.Contains(e.Warnings[1].Text, `"sem-arroba"`) {
 		t.Errorf("warnings %q, expected one for the name in front and one for the missing @", e.Warnings)
 	}
 }
@@ -327,7 +327,7 @@ func TestAlertsEmailWithoutSMTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if av := cfg.Alerts.Email.Warnings; len(av) != 1 || !strings.Contains(av[0], "falta a seção smtp") {
+	if av := cfg.Alerts.Email.Warnings; len(av) != 1 || !strings.Contains(av[0].Text, "smtp section is missing") {
 		t.Errorf("warnings %q, expected the one for the missing smtp section", av)
 	}
 
@@ -336,7 +336,7 @@ func TestAlertsEmailWithoutSMTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SMTP.Problem == "" || len(cfg.Alerts.Email.Warnings) != 0 {
+	if cfg.SMTP.Problem == nil || len(cfg.Alerts.Email.Warnings) != 0 {
 		t.Errorf("problem %q and warnings %q; expected only the problem", cfg.SMTP.Problem, cfg.Alerts.Email.Warnings)
 	}
 }
@@ -358,13 +358,13 @@ func TestAlertsEmailNeverBlocksBoot(t *testing.T) {
 			[]string{"fulano@exemplo.com"}, nil},
 		{"empty to", "alerts:\n  email:\n    to:\n", nil, nil},
 		{"item that isn't an address", "alerts:\n  email:\n    to:\n      - fulano@exemplo.com\n      - {nome: ciclana}\n",
-			[]string{"fulano@exemplo.com"}, []string{"linha 11 um item que não é endereço"}},
+			[]string{"fulano@exemplo.com"}, []string{"on line 11 an item that isn't an e-mail address"}},
 		{"to that is neither an address nor a list", "alerts:\n  email:\n    to: {nome: fulano}\n",
-			nil, []string{"alerts.email.to (linha 9) precisa ser um endereço ou uma lista"}},
+			nil, []string{"alerts.email.to (line 9) has to be an address or a list"}},
 		{"email that isn't a section", "alerts:\n  email: fulano@exemplo.com\n",
-			nil, []string{"a seção alerts (linha 8) não está no formato esperado"}},
+			nil, []string{"the alerts section (line 8) isn't in the expected format"}},
 		{"alerts that isn't a section", "alerts: [fulano@exemplo.com]\n",
-			nil, []string{"a seção alerts (linha 7) não está no formato esperado"}},
+			nil, []string{"the alerts section (line 7) isn't in the expected format"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -380,7 +380,7 @@ func TestAlertsEmailNeverBlocksBoot(t *testing.T) {
 				t.Fatalf("warnings %q, expected %d", e.Warnings, len(c.warnings))
 			}
 			for i, snippet := range c.warnings {
-				if !strings.Contains(e.Warnings[i], snippet) {
+				if !strings.Contains(e.Warnings[i].Text, snippet) {
 					t.Errorf("warning %q, expected with %q", e.Warnings[i], snippet)
 				}
 			}

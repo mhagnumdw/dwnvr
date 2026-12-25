@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -92,11 +93,17 @@ func TestDropNewDefaultsUndoesResolve(t *testing.T) {
 	}
 }
 
+// fieldOf is the field a warning is about: its sentence starts with it.
+func fieldOf(a Warning) string {
+	field, _, _ := strings.Cut(a.Problem.Text, " ")
+	return field
+}
+
 // byField indexes the warnings by field, for the test to check one by one.
 func byField(warnings []Warning) map[string]Warning {
 	m := make(map[string]Warning, len(warnings))
 	for _, a := range warnings {
-		m[a.Field] = a
+		m[fieldOf(a)] = a
 	}
 	return m
 }
@@ -130,7 +137,7 @@ func TestBadCameraValueStartsWithDefault(t *testing.T) {
 		switch {
 		case !ok:
 			t.Errorf("%s without a warning", field)
-		case a.Camera != "cam_bad" || a.Accepted == "" || a.InEffect != inEffect:
+		case a.Camera != "cam_bad" || a.Problem == nil || a.InEffect != inEffect:
 			t.Errorf("%s: warning %+v, want cam_bad using %v", field, a, inEffect)
 		}
 	}
@@ -244,7 +251,7 @@ func TestWarningTextSaysWhatToUse(t *testing.T) {
 	if len(warnings) != 1 {
 		t.Fatalf("warnings %+v, want 1", warnings)
 	}
-	if got, wanted := warnings[0].Text(), "quotaMB 5 fora do aceito: use 100 MB ou mais"; got != wanted {
+	if got, wanted := warnings[0].Problem.Text, "quotaMB 5 not accepted: use 100 MB or more"; got != wanted {
 		t.Errorf("%q, want %q", got, wanted)
 	}
 }
@@ -258,14 +265,18 @@ func TestEmptyStorageRootFails(t *testing.T) {
 
 func TestRangeDescribesTheRecommendation(t *testing.T) {
 	cases := map[Range]string{
-		SegmentSecondsRange: "de 10 a 300 s",
-		QuotaMBRange:        "100 MB ou mais",
-		sensitivityRange:    "de 1 a 5",
+		SegmentSecondsRange: "f 7 not accepted: use from 10 to 300 s",
+		QuotaMBRange:        "f 7 not accepted: use 100 MB or more",
+		sensitivityRange:    "f 7 not accepted: use from 1 to 5",
 	}
 	for f, wanted := range cases {
-		if got := f.String(); got != wanted {
+		if got := f.reject("f", 7).Text; got != wanted {
 			t.Errorf("%+v: %q, want %q", f, got, wanted)
 		}
+	}
+	// What the screen translates has the unit only when the range has one.
+	if p := sensitivityRange.reject("f", 7).Params; p["unit"] != nil || p["min"] != int64(1) || p["max"] != int64(5) {
+		t.Errorf("params %v", p)
 	}
 }
 

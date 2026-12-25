@@ -1,9 +1,8 @@
 package config
 
 import (
-	"fmt"
-
 	"github.com/mhagnumdw/dwnvr/internal/detect"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 )
 
 // The accepted ranges for each numeric field. They are the single rule for the
@@ -28,7 +27,7 @@ var (
 	StallSecondsRange = Range{Min: 1, Max: 3600, Unit: "s"}
 
 	// MaxDaysRange: zero means "no age limit, the quota rules".
-	MaxDaysRange = Range{Min: 0, Unit: "dias"}
+	MaxDaysRange = Range{Min: 0, Unit: "days"}
 
 	// MinFreeMBRange: zero turns off the global disk lock; negative means
 	// nothing.
@@ -41,7 +40,7 @@ var (
 	// LoginAttemptsPerMinuteRange: zero turns off the limit. Each attempt costs
 	// a whole password hash (0.77 s of CPU on an Orange Pi Zero 3). 12 per
 	// minute, one every 5 s, is already a lot for someone typing a password.
-	LoginAttemptsPerMinuteRange = Range{Min: 0, Max: 12, Unit: "por minuto"}
+	LoginAttemptsPerMinuteRange = Range{Min: 0, Max: 12, Unit: "per minute"}
 
 	// SMTPPortRange is the range of TCP ports.
 	SMTPPortRange = Range{Min: 1, Max: 65535}
@@ -96,15 +95,19 @@ func (f Range) Contains(v int64) bool {
 	return v >= f.Min && (f.Max == 0 || v <= f.Max)
 }
 
-// String describes the range as a recommendation, in the screen's language:
-// "de 10 a 300 s", "100 MB ou mais".
-func (f Range) String() string {
-	unit := ""
+// reject says that the field's value is outside the range, and what to use
+// instead. A range with no ceiling has a unit.
+func (f Range) reject(field string, value any) *message.Message {
+	p := message.Params{"field": field, "value": value, "min": f.Min}
 	if f.Unit != "" {
-		unit = " " + f.Unit
+		p["unit"] = f.Unit
 	}
 	if f.Max == 0 {
-		return fmt.Sprintf("%d%s ou mais", f.Min, unit)
+		return msgValueTooLow.With(p)
 	}
-	return fmt.Sprintf("de %d a %d%s", f.Min, f.Max, unit)
+	p["max"] = f.Max
+	if f.Unit == "" {
+		return msgValueOutOfRange.With(p)
+	}
+	return msgValueOutOfRangeUnit.With(p)
 }

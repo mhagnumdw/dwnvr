@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/ratelimit"
 )
 
@@ -69,12 +70,12 @@ type NotifierState struct {
 	Sent     int64
 	Failures int64
 	// Last is the instant of the most recent attempt, successful or not: with
-	// an empty Err, it succeeded. Zero before the first send.
+	// a nil Err, it succeeded. Zero before the first send.
 	Last time.Time
 	// FailingSince is the first failure since the last successful send, and
 	// Err, the most recent failure's. Zeroed when a send succeeds.
 	FailingSince time.Time
-	Err          string
+	Err          *message.Message
 }
 
 // NewDispatcher is born with the first camera that turns the alert on:
@@ -204,13 +205,13 @@ func (c *Dispatcher) send(ctx context.Context, a Alert) {
 		e.Last = now
 		if err == nil {
 			e.Sent++
-			e.FailingSince, e.Err = time.Time{}, ""
+			e.FailingSince, e.Err = time.Time{}, nil
 		} else {
 			e.Failures++
 			if e.FailingSince.IsZero() {
 				e.FailingSince = now
 			}
-			e.Err = err.Error()
+			e.Err = message.From(err)
 		}
 		c.mu.Unlock()
 		if err != nil {

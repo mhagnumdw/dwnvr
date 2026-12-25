@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mhagnumdw/dwnvr/internal/email"
+	"github.com/mhagnumdw/dwnvr/internal/message"
 	"github.com/mhagnumdw/dwnvr/internal/users"
 )
 
@@ -163,7 +164,7 @@ func TestEmailServerFailureReachesTheScreen(t *testing.T) {
 func TestWithoutEmailTheRoutesReject(t *testing.T) {
 	s, _ := testServer(t)
 	withAuth(t, s)
-	s.cfg.SMTP.Problem = "smtp.from vazio"
+	s.cfg.SMTP.Problem = message.Plain("smtp.from empty")
 	link := createWithLink(t, s, "maria", "maria@exemplo.com")
 
 	_, resp := requestAs(t, s, "admin", http.MethodGet, "/api/users", nil)
@@ -175,7 +176,7 @@ func TestWithoutEmailTheRoutesReject(t *testing.T) {
 		"/api/email/test":       {"to": "dono@exemplo.com"},
 	} {
 		rec, resp := requestAs(t, s, "admin", http.MethodPost, route, body)
-		if rec.Code != http.StatusConflict || !strings.Contains(resp["error"].(string), "smtp.from vazio") {
+		if rec.Code != http.StatusConflict || !strings.Contains(resp["error"].(string), "smtp.from empty") {
 			t.Errorf("%s: status %d, %s", route, rec.Code, rec.Body)
 		}
 	}
@@ -237,10 +238,10 @@ func TestRejectedSmtpBecomesWarning(t *testing.T) {
 	if _, has := resp["smtp"]; has {
 		t.Errorf("smtp in health with no problem at all: %v", resp["smtp"])
 	}
-	s.cfg.SMTP.Problem = `smtp.security "ssl" fora do aceito`
+	s.cfg.SMTP.Problem = message.Plain(`smtp.security "ssl" not accepted`)
 	_, resp = requestAs(t, s, "", http.MethodGet, "/api/health", nil)
 	smtp, _ := resp["smtp"].(map[string]any)
-	if smtp["error"] != s.cfg.SMTP.Problem {
+	if smtp["error"] != s.cfg.SMTP.Problem.Text {
 		t.Errorf("smtp %v", resp["smtp"])
 	}
 }
@@ -250,10 +251,10 @@ func TestRejectedSmtpBecomesWarning(t *testing.T) {
 // configuration.
 func TestAlertsEmailBecomesWarning(t *testing.T) {
 	s, _ := testServer(t)
-	s.cfg.Alerts.Email.Warnings = []string{"falta a seção smtp, e sem ela a lista alerts.email.to não recebe nada"}
+	s.cfg.Alerts.Email.Warnings = []*message.Message{message.Plain("the smtp section is missing")}
 	_, resp := requestAs(t, s, "", http.MethodGet, "/api/health", nil)
 	alerts, _ := resp["alerts"].(map[string]any)
-	if w, _ := alerts["warnings"].([]any); len(w) != 1 || w[0] != s.cfg.Alerts.Email.Warnings[0] {
+	if w, _ := alerts["warnings"].([]any); len(w) != 1 || w[0].(map[string]any)["error"] != "the smtp section is missing" {
 		t.Errorf("alerts %v", resp["alerts"])
 	}
 	if _, has := alerts["total"]; has {

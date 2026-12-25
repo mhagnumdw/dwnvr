@@ -7,6 +7,7 @@
 import { alertNotifier, type HealthCamera, type AlertsDropped } from './api.ts';
 import { bytes, mbToBytes, duration, hhmmss, ddmm } from './format.ts';
 import { language, t } from './i18n/language.ts';
+import { serverText } from './server-text.ts';
 import type { HealthState } from './state.svelte.ts';
 
 export type NoticeLevel = 'bad' | 'warn';
@@ -159,7 +160,7 @@ export function noticesOf(health: HealthState): Notice[] {
     const f = health.detector.outage;
     out.push({
       level: 'bad',
-      text: t.notices.detectorDown(since(f.since, now), f.error),
+      text: t.notices.detectorDown(since(f.since, now), serverText(f)),
     });
   }
   // The smtp section rejected at boot turns email off until someone fixes
@@ -168,7 +169,7 @@ export function noticesOf(health: HealthState): Notice[] {
   if (health.smtp) {
     out.push({
       level: 'warn',
-      text: t.notices.emailOff(health.smtp.error),
+      text: t.notices.emailOff(serverText(health.smtp)),
     });
   }
   // The users.json edited by hand. Unreadable is red: only the owner gets
@@ -182,7 +183,7 @@ export function noticesOf(health: HealthState): Notice[] {
   for (const w of health.users?.warnings ?? []) {
     out.push({
       level: 'warn',
-      text: t.notices.usersWarning(w),
+      text: t.notices.usersWarning(serverText(w)),
     });
   }
   // The alerts section of dwnvr.yaml: the address that was left out of the
@@ -191,7 +192,7 @@ export function noticesOf(health: HealthState): Notice[] {
   for (const w of health.alerts?.warnings ?? []) {
     out.push({
       level: 'warn',
-      text: t.notices.alertsWarning(w),
+      text: t.notices.alertsWarning(serverText(w)),
     });
   }
   // The alert notifier failing: red, because nobody is being notified, and
@@ -200,7 +201,7 @@ export function noticesOf(health: HealthState): Notice[] {
   for (const f of health.alerts?.failing ?? []) {
     out.push({
       level: 'bad',
-      text: t.notices.alertsFailing(alertNotifier(f.name), since(f.since, now), f.error),
+      text: t.notices.alertsFailing(alertNotifier(f.name), since(f.since, now), serverText(f)),
     });
   }
   // The alerts that didn't go out through the notifiers, because of the ceiling
