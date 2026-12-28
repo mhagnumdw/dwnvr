@@ -50,4 +50,5 @@ termo.
 | miniatura | `thumbnail` | |
 | gravação | `recording` | |
 | segmento | `segment` | |
+| Configuração (a tela) | `Settings` | as opções da instalação inteira, do `dwnvr.yaml`, que o administrador muda sem reiniciar; no código e na API, `settings` |
 | mensagem (do servidor) | `message` | o que o servidor diz à tela: o código (`code`), os parâmetros (`params`) e o texto em en-US (`error`); o motivo dentro dela é o `reason` |

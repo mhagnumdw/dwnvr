@@ -215,7 +215,7 @@ func TestNoAuthNothingIsSaved(t *testing.T) {
 			t.Errorf("%s without authentication: status %d, expected 409", r, rec.Code)
 		}
 	}
-	if _, err := os.Stat(s.cfg.UsersPath()); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(s.cfg().UsersPath()); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("users.json was saved without authentication: %v", err)
 	}
 }

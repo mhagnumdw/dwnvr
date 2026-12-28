@@ -62,7 +62,7 @@ var noAuth = person{Role: users.RoleAdmin, Owner: true}
 // who finds the person by login. Whoever has not set the password yet is left
 // out: there is no credential to tie a session to.
 func (s *Server) who(username string) (person, bool) {
-	if username == s.cfg.Server.Username {
+	if username == s.cfg().Server.Username {
 		owner := s.users.Owner()
 		name := owner.Name
 		if name == "" {
@@ -70,7 +70,7 @@ func (s *Server) who(username string) (person, bool) {
 		}
 		return person{Username: username, Name: name, Role: users.RoleAdmin, Owner: true,
 			Avatar: owner.Avatar, Language: language.OrEmpty(owner.Language),
-			credential: s.cfg.Server.Password}, true
+			credential: s.cfg().Server.Password}, true
 	}
 	u, ok := s.users.Find(username)
 	if !ok || u.PasswordHash == "" {
@@ -86,7 +86,7 @@ func (s *Server) who(username string) (person, bool) {
 // owner has no email and signs in only by username, which dwnvr.yaml lets have
 // "@": the owner's counts before looking for an email.
 func (s *Server) whoLogsIn(typed string) (p person, exists, byEmail bool) {
-	if !strings.Contains(typed, "@") || typed == s.cfg.Server.Username {
+	if !strings.Contains(typed, "@") || typed == s.cfg().Server.Username {
 		p, exists = s.who(typed)
 		return p, exists, false
 	}
@@ -223,7 +223,7 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) require(admin bool, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p := noAuth
-		if s.cfg.Server.AuthEnabled() {
+		if s.cfg().Server.AuthEnabled() {
 			var ok bool
 			if p, ok = s.session(w, r); !ok {
 				writeError(w, http.StatusUnauthorized, msgNotAuthenticated.New())
@@ -375,9 +375,9 @@ func forwarded(r *http.Request) slog.Attr {
 // and, with a valid session, who is logged in. It is the first call when the
 // screen opens, and so it also renews the session.
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
-	resp := map[string]any{"authRequired": s.cfg.Server.AuthEnabled()}
+	resp := map[string]any{"authRequired": s.cfg().Server.AuthEnabled()}
 	p, ok := noAuth, true
-	if s.cfg.Server.AuthEnabled() {
+	if s.cfg().Server.AuthEnabled() {
 		p, ok = s.session(w, r)
 	}
 	resp["authenticated"] = ok

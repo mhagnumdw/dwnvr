@@ -57,7 +57,7 @@ func TestSetMidFlightDoesNotRace(t *testing.T) {
 	defer srv.Close()
 
 	st := store.New(t.TempDir())
-	m := NewManager(&config.Config{}, go2rtc.New(config.Go2RTC{URL: srv.URL}), st, discardLogger())
+	m := NewManager(config.NewLive(&config.Config{}), go2rtc.New(config.Go2RTC{URL: srv.URL}), st, discardLogger())
 	m.queue = detect.NewQueue(detect.Detectors["none"](""), m.onInference, discardLogger())
 
 	on, off := true, false
@@ -141,7 +141,7 @@ func TestAreaDoesNotRestartRecording(t *testing.T) {
 func withAlert(t *testing.T) *Manager {
 	t.Helper()
 	st := store.New(t.TempDir())
-	m := NewManager(&config.Config{}, nil, st, discardLogger())
+	m := NewManager(config.NewLive(&config.Config{}), nil, st, discardLogger())
 	m.queue = detect.NewQueue(detect.Detectors["none"](""), m.onInference, discardLogger())
 	yes := true
 	cam := config.Camera{ID: "cam_test", Name: "Front", Enabled: true, Detect: &yes,
@@ -152,7 +152,7 @@ func withAlert(t *testing.T) *Manager {
 	// Without Start, Set doesn't start a recorder: it is set up by hand, as Start
 	// would leave it.
 	m.Set(cam)
-	m.recs[cam.ID] = &running{rec: newRecorder(m.cfg.Resolve(cam), nil, st.Camera(cam.ID), discardLogger())}
+	m.recs[cam.ID] = &running{rec: newRecorder(m.live.Get().Resolve(cam), nil, st.Camera(cam.ID), discardLogger())}
 	return m
 }
 
@@ -218,7 +218,7 @@ func TestNoAlertNothingIsCreated(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			m := NewManager(&config.Config{}, nil, store.New(t.TempDir()), discardLogger())
+			m := NewManager(config.NewLive(&config.Config{}), nil, store.New(t.TempDir()), discardLogger())
 			if c.detector {
 				m.queue = detect.NewQueue(detect.Detectors["none"](""), m.onInference, discardLogger())
 			}

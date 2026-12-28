@@ -271,7 +271,7 @@ func (e *AlertsEmail) check(smtp SMTP) []*message.Message {
 	var to []string
 	for _, p := range e.To {
 		p = strings.TrimSpace(p)
-		if a, err := mail.ParseAddress(p); err != nil || a.Address != p {
+		if !bareAddress(p) {
 			warnings = append(warnings, msgAlertsAddressInvalid.With(message.Params{"value": p}))
 			continue
 		}
@@ -286,4 +286,11 @@ func (e *AlertsEmail) check(smtp SMTP) []*message.Message {
 		warnings = append(warnings, msgAlertsWithoutSMTP.New())
 	}
 	return warnings
+}
+
+// bareAddress says whether p is an e-mail address and nothing else, with no name
+// in front.
+func bareAddress(p string) bool {
+	a, err := mail.ParseAddress(p)
+	return err == nil && a.Address == p
 }

@@ -48,7 +48,7 @@ func withGo2RTC(t *testing.T, s *Server) *atomic.Int32 {
 	t.Cleanup(srv.Close)
 
 	s.client = go2rtc.New(config.Go2RTC{URL: srv.URL})
-	s.mgr = recorder.NewManager(s.cfg, s.client, s.store, s.log)
+	s.mgr = recorder.NewManager(s.live, s.client, s.store, s.log)
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mgr.Start(ctx, []config.Camera{{ID: "cam_test", Name: "Teste", Enabled: true}})
 	// Runs before srv.Close: Stop waits for each recorder to let go of the
@@ -130,7 +130,7 @@ func TestConcurrentSavesLoseNoChangeInTheFile(t *testing.T) {
 		}
 		wg.Wait()
 
-		cams, _, err := s.cfg.LoadCameras()
+		cams, _, err := s.cfg().LoadCameras()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -180,7 +180,7 @@ func TestReRegistrationReadsRecordingsAlreadyOnDisk(t *testing.T) {
 func withRealDefaults(t *testing.T) *Server {
 	t.Helper()
 	s, _ := testServer(t)
-	s.cfg.Defaults = defaultConfig(t).Defaults
+	s.cfg().Defaults = defaultConfig(t).Defaults
 	s.client = go2rtc.New(config.Go2RTC{URL: "http://127.0.0.1:1"})
 	return s
 }
@@ -210,7 +210,7 @@ func getResponse(t *testing.T, s *Server) (cams map[string]map[string]any, defau
 // decides whether the dwnvr.yaml default still reaches the camera.
 func inFile(t *testing.T, s *Server) map[string]map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(s.cfg.CamerasPath())
+	b, err := os.ReadFile(s.cfg().CamerasPath())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestSaveWithoutChangesDoesNotFreezeTheDefaults(t *testing.T) {
 // default; what the person changed goes in; the rest follows the default.
 func TestSaveKeepsWhatTheCameraSets(t *testing.T) {
 	s := withRealDefaults(t)
-	d := s.cfg.Defaults
+	d := s.cfg().Defaults
 	s.mgr.Set(config.Camera{ID: "cam_test", Name: "Teste", Enabled: true,
 		QuotaMB: d.QuotaMB, Audio: config.AudioAAC})
 
@@ -284,7 +284,7 @@ func TestSaveCameraWithAreas(t *testing.T) {
 	points := []area.Point{{0.1, 0.1}, {0.5, 0.1}, {0.5, 0.5}}
 	saveCamera(t, s, config.Camera{ID: "cam_test", Name: "Teste", Enabled: true,
 		Areas: []config.Area{{Name: "Portão", Points: points}}})
-	cams, _, err := s.cfg.LoadCameras()
+	cams, _, err := s.cfg().LoadCameras()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestSaveCameraWithAlert(t *testing.T) {
 		Schedules: []config.AlertSchedule{{Days: []time.Weekday{time.Saturday, time.Sunday}, From: "00:00", To: "23:59"}}}
 	saveCamera(t, s, config.Camera{ID: "cam_test", Name: "Teste", Enabled: true,
 		Areas: []config.Area{gate}, Alert: alert})
-	cams, _, err := s.cfg.LoadCameras()
+	cams, _, err := s.cfg().LoadCameras()
 	if err != nil {
 		t.Fatal(err)
 	}

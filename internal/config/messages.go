@@ -13,6 +13,12 @@ var (
 	msgValueOutOfRange     = message.Define("valueOutOfRange", "{field} {value} not accepted: use from {min} to {max}")
 	msgValueOutOfRangeUnit = message.Define("valueOutOfRangeUnit", "{field} {value} not accepted: use from {min} to {max} {unit}")
 
+	// The options of the Settings screen (see settings).
+	msgSettingUnknown    = message.Define("settingUnknown", "{field} isn't an option of the Settings screen")
+	msgSettingUnreadable = message.Define("settingUnreadable", "{field}: value not accepted")
+	msgPublicURLInvalid  = message.Define("publicUrlInvalid", "\"{value}\" isn't dwnvr's address: use one like https://dwnvr.example.ts.net")
+	msgAddressInvalid    = message.Define("addressInvalid", "\"{value}\" isn't an e-mail address")
+
 	msgCameraIDEmpty     = message.Define("cameraIdEmpty", "empty id")
 	msgCameraIDPath      = message.Define("cameraIdPath", "invalid id \"{id}\": it can't contain a path")
 	msgCameraIDSeparator = message.Define("cameraIdSeparator", "invalid id \"{id}\": it contains a path separator")

@@ -232,19 +232,19 @@ func TestWriteTest(t *testing.T) {
 	s, _ := testServer(t)
 	// The leftover of a dwnvr that died in the middle of the test: the next one
 	// reuses and deletes it.
-	fixture(t, s.cfg.Storage.Root, testFile, "sobra")
+	fixture(t, s.cfg().Storage.Root, testFile, "sobra")
 	e := s.testWrite()
 	if !e.OK || e.Message != nil {
 		t.Fatalf("write to a writable directory: %+v", e)
 	}
-	leftovers, _ := os.ReadDir(s.cfg.Storage.Root)
+	leftovers, _ := os.ReadDir(s.cfg().Storage.Root)
 	for _, x := range leftovers {
 		if !x.IsDir() {
 			t.Errorf("the test left %s behind", x.Name())
 		}
 	}
 
-	s.cfg.Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
+	s.cfg().Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
 	if e := s.testWrite(); e.OK || e.Message == nil || e.Code != "writeTestNoDirectory" {
 		t.Errorf("nonexistent storage: %+v", e)
 	}
@@ -256,7 +256,7 @@ func TestWriteFailureDoesNotFloodTheLog(t *testing.T) {
 	s, _ := testServer(t)
 	h := logbuf.New(slog.DiscardHandler, 10)
 	s.log = slog.New(h)
-	s.cfg.Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
+	s.cfg().Storage.Root = filepath.Join(t.TempDir(), "nao-existe")
 	for range 3 {
 		_ = s.testWrite()
 	}
@@ -266,10 +266,10 @@ func TestWriteFailureDoesNotFloodTheLog(t *testing.T) {
 
 	// Writing worked again and then failed again: it is another episode, and it
 	// warns again.
-	root := s.cfg.Storage.Root
-	s.cfg.Storage.Root = t.TempDir()
+	root := s.cfg().Storage.Root
+	s.cfg().Storage.Root = t.TempDir()
 	_ = s.testWrite()
-	s.cfg.Storage.Root = root
+	s.cfg().Storage.Root = root
 	_ = s.testWrite()
 	if _, total := h.Recent(); total != 2 {
 		t.Errorf("failure after a success: %d warnings, expected 2", total)
@@ -320,7 +320,7 @@ func TestDiagnosticsWithDetector(t *testing.T) {
 	}))
 	defer srv.Close()
 	s, _ := testServer(t)
-	s.cfg.Detector.URL = strings.Replace(srv.URL, "http://", "http://u:senha@", 1)
+	s.cfg().Detector.URL = strings.Replace(srv.URL, "http://", "http://u:senha@", 1)
 
 	rec := httptest.NewRecorder()
 	s.handleServerDiagnostics(rec, httptest.NewRequest(http.MethodGet, "/api/health/server", nil))

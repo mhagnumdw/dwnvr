@@ -111,7 +111,7 @@ func TestEmailLanguage(t *testing.T) {
 	} {
 		s, _ := testServer(t)
 		fake, _ := withEmail(t, s)
-		s.cfg.Language = c.installation
+		s.cfg().Language = c.installation
 		link := createWithLink(t, s, "maria", "maria@exemplo.com")
 		if err := s.users.Update(func(a *users.FileData) error {
 			a.Users[0].Language = c.person
@@ -210,7 +210,7 @@ func TestEmailServerFailureReachesTheScreen(t *testing.T) {
 func TestWithoutEmailTheRoutesReject(t *testing.T) {
 	s, _ := testServer(t)
 	withAuth(t, s)
-	s.cfg.SMTP.Problem = message.Plain("smtp.from empty")
+	s.cfg().SMTP.Problem = message.Plain("smtp.from empty")
 	link := createWithLink(t, s, "maria", "maria@exemplo.com")
 
 	_, resp := requestAs(t, s, "admin", http.MethodGet, "/api/users", nil)
@@ -284,10 +284,10 @@ func TestRejectedSmtpBecomesWarning(t *testing.T) {
 	if _, has := resp["smtp"]; has {
 		t.Errorf("smtp in health with no problem at all: %v", resp["smtp"])
 	}
-	s.cfg.SMTP.Problem = message.Plain(`smtp.security "ssl" not accepted`)
+	s.cfg().SMTP.Problem = message.Plain(`smtp.security "ssl" not accepted`)
 	_, resp = requestAs(t, s, "", http.MethodGet, "/api/health", nil)
 	smtp, _ := resp["smtp"].(map[string]any)
-	if smtp["error"] != s.cfg.SMTP.Problem.Text {
+	if smtp["error"] != s.cfg().SMTP.Problem.Text {
 		t.Errorf("smtp %v", resp["smtp"])
 	}
 }
@@ -297,7 +297,7 @@ func TestRejectedSmtpBecomesWarning(t *testing.T) {
 // configuration.
 func TestAlertsEmailBecomesWarning(t *testing.T) {
 	s, _ := testServer(t)
-	s.cfg.Alerts.Email.Warnings = []*message.Message{message.Plain("the smtp section is missing")}
+	s.cfg().Alerts.Email.Warnings = []*message.Message{message.Plain("the smtp section is missing")}
 	_, resp := requestAs(t, s, "", http.MethodGet, "/api/health", nil)
 	alerts, _ := resp["alerts"].(map[string]any)
 	if w, _ := alerts["warnings"].([]any); len(w) != 1 || w[0].(map[string]any)["error"] != "the smtp section is missing" {
@@ -313,10 +313,10 @@ func TestAlertsEmailBecomesWarning(t *testing.T) {
 func TestDiagnosticsShowsTheServerWithoutThePassword(t *testing.T) {
 	s, _ := testServer(t)
 	login, password := "conta-do-login", "troque-me"
-	s.cfg.SMTP.Host, s.cfg.SMTP.Port, s.cfg.SMTP.Security = "smtp.exemplo.com", 587, "starttls"
-	s.cfg.SMTP.Username = login
-	s.cfg.SMTP.Password = password
-	s.cfg.SMTP.From = "dwnvr <dwnvr@exemplo.com>"
+	s.cfg().SMTP.Host, s.cfg().SMTP.Port, s.cfg().SMTP.Security = "smtp.exemplo.com", 587, "starttls"
+	s.cfg().SMTP.Username = login
+	s.cfg().SMTP.Password = password
+	s.cfg().SMTP.From = "dwnvr <dwnvr@exemplo.com>"
 	rec, resp := requestAs(t, s, "", http.MethodGet, "/api/health/server", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)

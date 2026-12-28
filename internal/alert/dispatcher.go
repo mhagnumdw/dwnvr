@@ -24,20 +24,27 @@ import (
 // what may wait is the send, on Run's goroutine. Without a notifier, there's
 // no wait, no cap and no send goroutine.
 type Dispatcher struct {
-	log       *slog.Logger
-	notifiers []Notifier
-	now       func() time.Time
-
-	// queue takes the alert to the send goroutine, and rateCap decides whether
-	// it gets in. Nil without a notifier.
-	queue   chan Alert
-	rateCap ratelimit.Limiter
+	log *slog.Logger
+	now func() time.Time
 
 	total atomic.Int64
 
-	mu     sync.Mutex
-	states []NotifierState
-	dropEp DropEpisode
+	// mu covers everything below. No send happens with it held.
+	mu sync.Mutex
+	// notifiers and states go together, one state per notifier. SetNotifiers
+	// swaps both slices for others, and moves recipients when who receives
+	// changes: by it a send in progress knows its result is old news.
+	notifiers  []Notifier
+	states     []NotifierState
+	recipients int
+	// running is Run being at it.
+	running bool
+	// queue takes the alert to the send goroutine, and rateCap decides whether
+	// it gets in. Nil until there's a notifier; after that they stay, even if
+	// the last one goes away.
+	queue   chan Alert
+	rateCap ratelimit.Limiter
+	dropEp  DropEpisode
 }
 
 // capKey is the cap's only key: it applies to the whole installation, not
@@ -81,16 +88,46 @@ type NotifierState struct {
 // NewDispatcher is born with the first camera that turns the alert on:
 // whoever never turns it on pays nothing.
 func NewDispatcher(notifiers []Notifier, log *slog.Logger) *Dispatcher {
-	c := &Dispatcher{log: log, notifiers: notifiers, now: time.Now}
-	if len(notifiers) > 0 {
-		c.queue = make(chan Alert, QueuedAlerts)
-		c.rateCap = ratelimit.NewGCRAEvery(time.Hour/AlertsPerHour, AlertBurst)
-		c.states = make([]NotifierState, len(notifiers))
-		for i, m := range notifiers {
-			c.states[i].Name = m.Name()
+	c := &Dispatcher{log: log, now: time.Now}
+	c.SetNotifiers(notifiers, false)
+	return c
+}
+
+// SetNotifiers swaps the notifiers for others, built from another
+// configuration. It says whether Run has to be called, which happens when the
+// first notifier shows up.
+//
+// A notifier that was already there keeps its counts. Its failure stays too,
+// because nothing says it's gone, unless newRecipients: then the error may be
+// from an address that isn't in the list anymore, and the next send says.
+//
+// The alerts in the queue go out through the new notifiers.
+func (c *Dispatcher) SetNotifiers(notifiers []Notifier, newRecipients bool) (needsRun bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	states := make([]NotifierState, len(notifiers))
+	for i, m := range notifiers {
+		states[i].Name = m.Name()
+		for _, old := range c.states {
+			if old.Name != m.Name() {
+				continue
+			}
+			states[i] = old
+			if newRecipients {
+				states[i].FailingSince, states[i].Err = time.Time{}, nil
+			}
 		}
 	}
-	return c
+	c.notifiers, c.states = notifiers, states
+	if newRecipients {
+		c.recipients++
+	}
+	if len(notifiers) == 0 || c.queue != nil {
+		return false
+	}
+	c.queue = make(chan Alert, QueuedAlerts)
+	c.rateCap = ratelimit.NewGCRAEvery(time.Hour/AlertsPerHour, AlertBurst)
+	return true
 }
 
 // Receive counts the alert, logs it and puts it in the notifiers' queue.
@@ -105,15 +142,18 @@ func (c *Dispatcher) Receive(a Alert) {
 	}
 	c.log.Info("alert", attrs...)
 
-	if c.queue == nil {
+	c.mu.Lock()
+	queue, rateCap, silent := c.queue, c.rateCap, len(c.notifiers) == 0
+	c.mu.Unlock()
+	if silent {
 		return
 	}
-	if !c.rateCap.Allow(capKey).Allowed {
+	if !rateCap.Allow(capKey).Allowed {
 		c.drop(overCap)
 		return
 	}
 	select {
-	case c.queue <- a:
+	case queue <- a:
 	default:
 		c.drop(queueFull)
 	}
@@ -143,21 +183,27 @@ func (c *Dispatcher) drop(reason dropReason) {
 }
 
 // Run hands the queued alerts to the notifiers, one at a time, until ctx is
-// done. Without a notifier, it returns right away.
+// done. Without a notifier, or with another Run already at it, it returns right
+// away: two of them would send at the same time and out of order.
 func (c *Dispatcher) Run(ctx context.Context) {
-	if c.queue == nil {
+	c.mu.Lock()
+	queue := c.queue
+	if queue == nil || c.running {
+		c.mu.Unlock()
 		return
 	}
+	c.running = true
+	c.mu.Unlock()
 	for {
 		select {
 		case <-ctx.Done():
-			c.logLeftInQueue(0)
+			c.logLeftInQueue(len(queue))
 			return
-		case a := <-c.queue:
+		case a := <-queue:
 			// With ctx and the queue ready together, select picks at random: an
 			// alert taken after the end doesn't go out either.
 			if ctx.Err() != nil {
-				c.logLeftInQueue(1)
+				c.logLeftInQueue(len(queue) + 1)
 				return
 			}
 			c.send(ctx, c.withDrawnFrame(a))
@@ -169,8 +215,8 @@ func (c *Dispatcher) Run(ctx context.Context) {
 // through the notifiers: they're recorded in Detections, but without this line
 // they would vanish without a trace. Draining the queue before leaving would
 // delay shutdown.
-func (c *Dispatcher) logLeftInQueue(taken int) {
-	if n := len(c.queue) + taken; n > 0 {
+func (c *Dispatcher) logLeftInQueue(n int) {
+	if n > 0 {
 		c.log.Warn("dwnvr shut down with queued alerts that didn't go out through the notifiers", "alerts", n)
 	}
 }
@@ -194,30 +240,45 @@ func (c *Dispatcher) withDrawnFrame(a Alert) Alert {
 // send passes the alert to each notifier, each with its own SendTimeout: a
 // stuck notifier doesn't eat the next one's deadline.
 func (c *Dispatcher) send(ctx context.Context, a Alert) {
-	for i, m := range c.notifiers {
+	c.mu.Lock()
+	notifiers, recipients := c.notifiers, c.recipients
+	c.mu.Unlock()
+	for _, m := range notifiers {
 		sendCtx, cancel := context.WithTimeout(ctx, SendTimeout)
 		err := m.Send(sendCtx, a)
 		cancel()
 
-		now := c.now()
-		c.mu.Lock()
-		e := &c.states[i]
-		e.Last = now
-		if err == nil {
-			e.Sent++
-			e.FailingSince, e.Err = time.Time{}, nil
-		} else {
-			e.Failures++
-			if e.FailingSince.IsZero() {
-				e.FailingSince = now
-			}
-			e.Err = message.From(err)
-		}
-		c.mu.Unlock()
+		c.noteSend(recipients, m.Name(), err)
 		if err != nil {
 			c.log.Warn("sending the alert failed", "notifier", m.Name(), "cam", a.Camera, "err", err)
 		}
 	}
+}
+
+// noteSend writes down how the send of a notifier went. If the recipients
+// changed in the middle of it, or the notifier is gone, the result is dropped:
+// it's no news about who receives now. A swap that keeps the recipients, like
+// another language, doesn't make the result any less true.
+func (c *Dispatcher) noteSend(recipients int, name string, err error) {
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i := slices.IndexFunc(c.states, func(e NotifierState) bool { return e.Name == name })
+	if recipients != c.recipients || i < 0 {
+		return
+	}
+	e := &c.states[i]
+	e.Last = now
+	if err == nil {
+		e.Sent++
+		e.FailingSince, e.Err = time.Time{}, nil
+		return
+	}
+	e.Failures++
+	if e.FailingSince.IsZero() {
+		e.FailingSince = now
+	}
+	e.Err = message.From(err)
 }
 
 // Total is how many alerts the Dispatcher received since it was born. It's

@@ -290,6 +290,7 @@ const ptBR = {
     users: 'Usuários',
     diagnostics: 'Diagnóstico',
     account: 'Minha conta',
+    settings: 'Configuração',
   },
 
   roles: {
@@ -456,11 +457,10 @@ const ptBR = {
           : 'falta a seção smtp no dwnvr.yaml. Com ela'
       }${
         noList
-          ? ' e a lista alerts.email.to, o alerta sai por e-mail.'
-          : ', o alerta sai por e-mail para a lista alerts.email.to.'
+          ? ' e com os endereços na Configuração, o alerta sai por e-mail.'
+          : ', o alerta sai para os endereços da Configuração.'
       }`,
-    noList:
-      'Para receber por e-mail, ponha os endereços em alerts.email.to no dwnvr.yaml e reinicie o dwnvr.',
+    noList: 'Para receber por e-mail, ponha os endereços na Configuração, pelo ícone no topo.',
     limit:
       'Ficar sem aviso não quer dizer que não veio ninguém: o alerta só sai do que a detecção marcar, e ela não pega toda chegada.',
   },
@@ -867,6 +867,18 @@ const ptBR = {
     alertsAddressInvalid: ({ value }: { value: string }) =>
       `alerts.email.to "${value}" não é um endereço de e-mail e ficou de fora da lista`,
     alertsWithoutSmtp: 'falta a seção smtp, e sem ela a lista alerts.email.to não recebe nada',
+    // The Settings screen. `field` is the option as dwnvr.yaml has it.
+    settingUnknown: ({ field }: { field: string }) =>
+      `${field} não é uma opção da tela Configuração`,
+    settingUnreadable: ({ field }: { field: string }) => `${field}: valor não aceito`,
+    publicUrlInvalid: ({ value }: { value: string }) =>
+      `"${value}" não é o endereço do dwnvr: use um como https://dwnvr.example.ts.net`,
+    addressInvalid: ({ value }: { value: string }) => `"${value}" não é um endereço de e-mail`,
+    settingsUnreadable:
+      'o settings.json está ilegível, e nada é salvo por cima dele: corrija o arquivo, ou apague-o, e reinicie o dwnvr',
+    settingsDeleteRecordings: 'esta mudança apaga gravações, e precisa de confirmação',
+    countingRecordingsToDelete: 'conferindo quais gravações a mudança apaga',
+    savingSettings: 'gravando o settings.json',
     // A camera that wasn't saved, and what is wrong in it. `field` is the field as cameras.json has it.
     cameraRejected: ({ problems }: { problems: string[] }) => problems.join('; '),
     cameraIdEmpty: 'id vazio',
@@ -1448,6 +1460,65 @@ const ptBR = {
     removeExplainBefore: (name: string) =>
       `${name} sai na hora de todos os aparelhos, e o usuário `,
     removeExplainAfter: ' fica livre.',
+  },
+
+  // The options of the whole installation (dwnvr.yaml), for the admin.
+  settings: {
+    loadFailed: (error: string) => `Não deu para ler a configuração: ${error}`,
+    groups: { recording: 'Gravação', detection: 'Detecção', emails: 'E-mails' },
+    names: {
+      'defaults.maxDays': 'Guardar no máximo',
+      'storage.minFreeMB': 'Espaço livre mínimo no disco',
+      'defaults.detect': 'Marcar movimento na timeline',
+      'defaults.detectSensitivity': 'Sensibilidade',
+      'alerts.email.to': 'Quem recebe os alertas',
+      'server.publicUrl': 'Endereço do dwnvr',
+      language: 'Idioma dos e-mails',
+    },
+    noLimit: 'sem limite',
+    on: 'ligado',
+    off: 'desligado',
+    nobody: 'ninguém',
+    none: 'nenhum',
+    // Where the value comes from. "Here" is this screen; the others, the
+    // dwnvr.yaml and the default of the code.
+    here: 'definido nesta tela',
+    hereOverFile: (value: string) => `definido nesta tela; no arquivo: ${value}`,
+    hereOverDefault: (value: string) => `definido nesta tela; padrão: ${value}`,
+    backToFile: 'voltar ao do arquivo',
+    backToDefault: 'voltar ao padrão',
+    fromFile: 'vem do dwnvr.yaml',
+    fromDefault: 'padrão do dwnvr',
+    unsaved: 'mudança não salva',
+    saved: 'Salvo. Já está valendo.',
+    maxDaysLabel: 'Guardar no máximo (dias)',
+    maxDaysHint: 'Vale para as câmeras sem limite próprio. A cota de cada uma continua valendo.',
+    maxDaysOff:
+      '0 = sem limite de idade: seguem valendo a cota de cada câmera e o espaço livre mínimo.',
+    minFreeLabel: 'Espaço livre mínimo no disco (MB)',
+    minFreeHint: (size: string) =>
+      `= ${size}. Abaixo disso, o dwnvr apaga as gravações mais antigas de todas as câmeras.`,
+    minFreeOff: '0 = desligado: o dwnvr não apaga nada para manter espaço livre no disco.',
+    disk: (free: string, total: string) => `Agora: ${free} livres de ${total}.`,
+    forWhoInherits: 'Vale para as câmeras sem valor próprio.',
+    perHour: (n: number) => `≈ ${n} marcas por hora, em cada câmera.`,
+    ownValue: (cameras: string[]) =>
+      cameras.length === 1
+        ? `${cameras[0]} tem valor próprio e não acompanha.`
+        : `${cameras.join(', ')} têm valor próprio e não acompanham.`,
+    noSmtp: 'O e-mail está desligado, e nada disto sai: falta acertar a seção smtp do dwnvr.yaml.',
+    toPlaceholder: 'para@exemplo.com',
+    toHint: 'Separe por vírgula. Vai uma mensagem só, para todos.',
+    publicUrlHint: 'O e-mail de alerta o usa no botão que abre a gravação.',
+    useThisAddress: (host: string) => `usar ${host}`,
+    languageHint: 'O dos alertas, e o do convite de quem ainda não escolheu o seu.',
+    deleteTitle: 'Apagar gravações antigas?',
+    deleteConfirm: 'salvar e apagar',
+    // Around the amount, in bold.
+    deleteBefore: 'Salvar apaga ',
+    deleteWhat: (days: number, cameras: number) =>
+      `${days} ${days === 1 ? 'dia' : 'dias'} de gravação, de ${cameras} ${cameras === 1 ? 'câmera' : 'câmeras'}`,
+    deleteWhen: 'Isso acontece em até 1 minuto depois de salvar, e não tem como desfazer.',
   },
 
   account: {

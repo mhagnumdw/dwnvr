@@ -48,8 +48,8 @@ func TestAlertsInHealth(t *testing.T) {
 
 	// A Manager with an object detector, which just does not start: without it,
 	// the alert is not born.
-	s.cfg.Detector.URL = "http://127.0.0.1:1"
-	s.mgr = recorder.NewManager(s.cfg, nil, s.store, s.log)
+	s.cfg().Detector.URL = "http://127.0.0.1:1"
+	s.mgr = recorder.NewManager(s.live, nil, s.store, s.log)
 	yes := true
 	s.mgr.Set(config.Camera{ID: "cam_test", Name: "Teste", Enabled: true, Detect: &yes,
 		Alert: &config.CameraAlert{Enabled: true, Families: []detect.Family{detect.Person}}})
@@ -65,12 +65,12 @@ func TestAlertsInHealth(t *testing.T) {
 // out through the notifiers, by reason, with the ceiling and since when.
 func TestDropInHealth(t *testing.T) {
 	s, _ := testServer(t)
-	s.cfg.Detector.URL = "http://127.0.0.1:1"
+	s.cfg().Detector.URL = "http://127.0.0.1:1"
 	// An email notifier for a server that does not exist: the ceiling applies
 	// at the entry, before any send.
-	s.cfg.SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
-	s.cfg.Alerts.Email.To = []string{"fulano@exemplo.com"}
-	s.mgr = recorder.NewManager(s.cfg, nil, s.store, s.log)
+	s.cfg().SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
+	s.cfg().Alerts.Email.To = []string{"fulano@exemplo.com"}
+	s.mgr = recorder.NewManager(s.live, nil, s.store, s.log)
 	yes := true
 	s.mgr.Set(config.Camera{ID: "cam_test", Name: "Teste", Enabled: true, Detect: &yes,
 		Alert: &config.CameraAlert{Enabled: true, Families: []detect.Family{detect.Person}}})
@@ -99,11 +99,11 @@ func TestDropInHealth(t *testing.T) {
 // for the red Warning, and /api/health/server, the notifier's numbers.
 func TestFailingNotifierInHealth(t *testing.T) {
 	s, _ := testServer(t)
-	s.cfg.Detector.URL = "http://127.0.0.1:1"
+	s.cfg().Detector.URL = "http://127.0.0.1:1"
 	// An email server that does not exist: the send fails on connect.
-	s.cfg.SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
-	s.cfg.Alerts.Email.To = []string{"fulano@exemplo.com"}
-	s.mgr = recorder.NewManager(s.cfg, nil, s.store, s.log)
+	s.cfg().SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
+	s.cfg().Alerts.Email.To = []string{"fulano@exemplo.com"}
+	s.mgr = recorder.NewManager(s.live, nil, s.store, s.log)
 	yes := true
 	s.mgr.Set(config.Camera{ID: "cam_test", Name: "Teste", Enabled: true, Detect: &yes,
 		Alert: &config.CameraAlert{Enabled: true, Families: []detect.Family{detect.Person}}})
@@ -167,14 +167,14 @@ func TestEmailAlertInCameras(t *testing.T) {
 		t.Errorf("alertEmail without the notifier: %s", got)
 	}
 
-	s.cfg.SMTP = config.SMTP{Host: "smtp.exemplo.com", Problem: message.Plain("smtp.from empty")}
-	s.cfg.Alerts.Email.To = []string{"fulano@exemplo.com"}
+	s.cfg().SMTP = config.SMTP{Host: "smtp.exemplo.com", Problem: message.Plain("smtp.from empty")}
+	s.cfg().Alerts.Email.To = []string{"fulano@exemplo.com"}
 	if got := alertEmailOf(t, s); got != `{"missing":["smtp"],"smtpError":{"error":"smtp.from empty"}}` {
 		t.Errorf("alertEmail with the smtp rejected: %s", got)
 	}
 
-	s.cfg.SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
-	s.cfg.Alerts.Email.To = []string{"fulano@exemplo.com", "ciclana@exemplo.com"}
+	s.cfg().SMTP = config.SMTP{Host: "127.0.0.1", Port: 1, Security: "none", From: "dwnvr@exemplo.com"}
+	s.cfg().Alerts.Email.To = []string{"fulano@exemplo.com", "ciclana@exemplo.com"}
 	if got := alertEmailOf(t, s); got != `{"to":["fulano@exemplo.com","ciclana@exemplo.com"]}` {
 		t.Errorf("alertEmail with the notifier: %s", got)
 	}

@@ -207,8 +207,8 @@ func (s *Server) handleServerDiagnostics(w http.ResponseWriter, r *http.Request)
 		Process:     collectProcess(f, s.startedAt),
 		Memory:      collectMemory(f),
 		Pressure:    collectPressure(f),
-		Storage:     collectMount(f, s.cfg.Storage.Root),
-		SMTP:        smtpInDiagnostics(s.cfg.SMTP),
+		Storage:     collectMount(f, s.cfg().Storage.Root),
+		SMTP:        smtpInDiagnostics(s.cfg().SMTP),
 		Alerts:      notifiersInDiagnostics(s.mgr.Alerts()),
 	}
 
@@ -218,7 +218,7 @@ func (s *Server) handleServerDiagnostics(w http.ResponseWriter, r *http.Request)
 	var wg sync.WaitGroup
 	wg.Go(func() { resp.Storage.Write = s.testWrite() })
 	wg.Go(func() { resp.Go2RTC = s.probeGo2RTC(r.Context()) })
-	if s.cfg.Detector.URL != "" {
+	if s.cfg().Detector.URL != "" {
 		wg.Go(func() { resp.Detector = s.probeDetector(r.Context()) })
 	}
 	wg.Wait()
@@ -645,7 +645,7 @@ func (s *Server) testWrite() write {
 	go func() {
 		defer s.writing.Store(false)
 		start := time.Now()
-		err := writeTest(s.cfg.Storage.Root)
+		err := writeTest(s.cfg().Storage.Root)
 		ms := time.Since(start).Milliseconds()
 		if err != nil {
 			if err.Error() != s.writeErr {
@@ -739,8 +739,8 @@ func (s *Server) probeGo2RTC(ctx context.Context) go2rtcInfo {
 // This question answers at any time.
 func (s *Server) probeDetector(ctx context.Context) *detectorInfo {
 	start := time.Now()
-	health, err := detect.SidecarHealth(ctx, s.cfg.Detector.URL)
-	info := &detectorInfo{Ms: time.Since(start).Milliseconds(), URL: withoutCredential(s.cfg.Detector.URL)}
+	health, err := detect.SidecarHealth(ctx, s.cfg().Detector.URL)
+	info := &detectorInfo{Ms: time.Since(start).Milliseconds(), URL: withoutCredential(s.cfg().Detector.URL)}
 	if err != nil {
 		info.Message = message.From(err)
 		return info

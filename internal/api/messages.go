@@ -80,6 +80,12 @@ var (
 	msgGo2rtcUnavailable  = message.Define("go2rtcUnavailable", "go2rtc unavailable")
 	msgGo2rtcNotSet       = message.Define("go2rtcNotSetUp", "not configured")
 
+	// The Settings screen.
+	msgSettingsUnreadable = message.Define("settingsUnreadable", "settings.json can't be read, and nothing is saved over it: fix the file, or delete it, and restart dwnvr")
+	msgSettingsDelete     = message.Define("settingsDeleteRecordings", "this change deletes recordings, and needs a confirmation")
+	msgCountingLoss       = message.Define("countingRecordingsToDelete", "checking which recordings the change deletes")
+	msgSavingSettings     = message.Define("savingSettings", "writing settings.json")
+
 	// Recordings and detections.
 	msgDeletingRecordings = message.Define("deletingRecordings", "deleting the recordings")
 	msgListingOrphans     = message.Define("listingOrphans", "listing orphan recordings")

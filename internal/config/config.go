@@ -61,6 +61,10 @@ type Config struct {
 
 	// dir is the directory of dwnvr.yaml; cameras.json sits next to it.
 	dir string `yaml:"-"`
+
+	// written are the options of the Settings screen that dwnvr.yaml has (see
+	// writtenIn).
+	written map[string]bool
 }
 
 type Server struct {
@@ -210,7 +214,7 @@ func defaults() Config {
 		Go2RTC: Go2RTC{URL: "http://localhost:1984"},
 		Storage: Storage{
 			Root:      "/mnt/storage/dwnvr/recordings",
-			MinFreeMB: 2048,
+			MinFreeMB: DefaultMinFreeMB,
 		},
 		Defaults: Defaults{
 			SegmentSeconds:    30,
@@ -253,9 +257,13 @@ func Load(path string) (*Config, []Warning, error) {
 	if cfg.Storage.Root == "" {
 		return nil, nil, errors.New("storage.root can't be empty")
 	}
+	cfg.written = writtenIn(b)
+	before := readSettings(&cfg)
 	cfg.SMTP.Problem = cfg.SMTP.check()
 	cfg.Alerts.Email.Warnings = append(cfg.Alerts.Email.Warnings, cfg.Alerts.Email.check(cfg.SMTP)...)
-	return &cfg, cfg.check(), nil
+	warnings := cfg.check()
+	cfg.dropReplaced(before)
+	return &cfg, warnings, nil
 }
 
 // Warning is an out-of-range value found in a configuration file. It doesn't

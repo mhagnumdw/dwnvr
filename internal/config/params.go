@@ -46,6 +46,22 @@ var (
 	SMTPPortRange = Range{Min: 1, Max: 65535}
 )
 
+// DefaultMinFreeMB is the free disk kept when nobody chose another number.
+const DefaultMinFreeMB = 2048
+
+// MinFreeDiskShare caps storage.minFreeMB on the Settings screen at one part in
+// so many of the disk. A zero too many there would delete almost everything in
+// one pass. Whoever really wants more sets it in dwnvr.yaml, which has no cap.
+const MinFreeDiskShare = 4
+
+// MinFreeMBRangeOn is MinFreeMBRange with the cap for a disk of this size. The
+// default always fits, even on a tiny disk.
+func MinFreeMBRangeOn(diskBytes int64) Range {
+	r := MinFreeMBRange
+	r.Max = max(diskBytes>>20/MinFreeDiskShare, DefaultMinFreeMB)
+	return r
+}
+
 // DefaultSMTPPort is the port for each smtp.security, the one providers use:
 // 587 is submission with STARTTLS (RFC 6409), 465 implicit TLS (RFC 8314), and
 // 25 SMTP without TLS, for a relay on the local network.

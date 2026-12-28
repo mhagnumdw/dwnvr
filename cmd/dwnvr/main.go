@@ -75,6 +75,17 @@ func run(log *slog.Logger, cfgPath string) error {
 		return err
 	}
 	warnConfig(log, cfgPath, warnings)
+
+	// From here on, cfg is dwnvr.yaml with what was changed on the Settings
+	// screen on top. It's the one of this moment: whoever outlives the startup
+	// gets live, and asks for the current one.
+	live, warnings, err := config.OpenLive(cfg)
+	if err != nil {
+		log.Error("unreadable settings.json; dwnvr.yaml applies, and the Settings screen doesn't save until it is fixed", "err", err)
+	}
+	warnConfig(log, cfg.SettingsPath(), warnings)
+	cfg = live.Get()
+
 	if cfg.SMTP.Problem != nil {
 		log.Warn("e-mail off: the smtp section of dwnvr.yaml is unusable until it is fixed",
 			"file", cfgPath, "problem", cfg.SMTP.Problem.Text)
@@ -116,13 +127,13 @@ func run(log *slog.Logger, cfgPath string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	mgr := recorder.NewManager(cfg, client, st, log)
+	mgr := recorder.NewManager(live, client, st, log)
 	mgr.Start(ctx, cams)
 
 	// Retention reads the manager's live list: a quota changed on the
 	// registration screen must apply on the next pass, not only after a
 	// restart.
-	ret := retention.New(cfg, st, mgr.Cameras, log)
+	ret := retention.New(live, st, mgr.Cameras, log)
 	go ret.Run(ctx)
 
 	secret, err := cfg.SessionSecret()
@@ -167,7 +178,7 @@ func run(log *slog.Logger, cfgPath string) error {
 
 	srv := &http.Server{
 		Addr:    cfg.Server.Listen,
-		Handler: api.New(cfg, st, client, mgr, ret, registry, accesses, sender, secret, log).Handler(),
+		Handler: api.New(live, st, client, mgr, ret, registry, accesses, sender, secret, log).Handler(),
 		// No WriteTimeout: export and the live proxy are long responses by
 		// nature, and a cap here would cut them in the middle.
 		ReadHeaderTimeout: 10 * time.Second,

@@ -26,8 +26,8 @@ func (s *Server) noEmail(w http.ResponseWriter) bool {
 		return false
 	}
 	msg := msgEmailNotSet.New()
-	if s.cfg.SMTP.Problem != nil {
-		msg = msgEmailOff.With(message.Params{"reason": s.cfg.SMTP.Problem})
+	if s.cfg().SMTP.Problem != nil {
+		msg = msgEmailOff.With(message.Params{"reason": s.cfg().SMTP.Problem})
 	}
 	writeError(w, http.StatusConflict, msg)
 	return true
@@ -81,7 +81,7 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, users.MsgEmailInvalid.New())
 		return
 	}
-	t := emailTexts.In(s.cfg.Language)
+	t := emailTexts.In(s.cfg().Language)
 	m := email.Message{To: []string{to}, Subject: t.testSubject, Text: t.testBody}
 	if err := s.sending.Send(r.Context(), m); err != nil {
 		s.log.Warn("the test email did not go", "by", personOf(r).Username, "err", err)
@@ -126,10 +126,11 @@ type emailAlert struct {
 }
 
 func (s *Server) emailAlert() emailAlert {
-	if missing := alert.MissingForEmail(s.cfg); len(missing) > 0 {
-		return emailAlert{Missing: missing, SMTPError: s.cfg.SMTP.Problem}
+	cfg := s.cfg()
+	if missing := alert.MissingForEmail(cfg); len(missing) > 0 {
+		return emailAlert{Missing: missing, SMTPError: cfg.SMTP.Problem}
 	}
-	a := emailAlert{To: s.cfg.Alerts.Email.To}
+	a := emailAlert{To: cfg.Alerts.Email.To}
 	// The notifier state only exists after some camera has enabled the alert.
 	if c := s.mgr.Alerts(); c != nil {
 		for _, m := range c.NotifierStates() {

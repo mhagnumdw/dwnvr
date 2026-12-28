@@ -406,6 +406,7 @@ idle.
 | --- | --- |
 | `cameras.json`, through the Câmeras (Cameras) screen | `detect`, `detectMethod`, `detectSensitivity`, `areas` and `alert` |
 | `dwnvr.yaml` | `defaults` for the first three, and `detector.url` |
+| Configuração (Settings) screen | the `defaults` of `detect` and `detectSensitivity`, over `dwnvr.yaml` |
 | `dwnvr-detect` env | `DETECT_THREADS`, `DETECT_MODEL`, `DETECT_PORT` |
 
 **What is measured**, fixed in

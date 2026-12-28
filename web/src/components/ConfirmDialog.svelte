@@ -9,6 +9,13 @@
   As gravações <strong>não</strong> são apagadas.
   </ConfirmDialog>
 -->
+<script module lang="ts">
+  // How long a destructive action stays locked after the dialog opens. It opens
+  // under the finger, often with its button right where the one just tapped was:
+  // without this, the second tap of a double tap confirms what nobody read.
+  const LOCKED_MS = 700;
+</script>
+
 <script lang="ts">
   import { t } from '../lib/i18n/language.ts';
   import type { Snippet } from 'svelte';
@@ -41,6 +48,14 @@
   $effect(() => {
     cancel?.focus();
   });
+
+  let locked = $state(true);
+  $effect(() => {
+    const timer = setTimeout(() => (locked = false), LOCKED_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
 </script>
 
 <Modal onclose={oncancel}>
@@ -51,7 +66,13 @@
     <button type="button" class="ghost" bind:this={cancel} onclick={oncancel}>
       {cancelLabel}
     </button>
-    <button type="button" class:danger class:primary={!danger} onclick={onconfirm}>
+    <button
+      type="button"
+      class:danger
+      class:primary={!danger}
+      disabled={danger && locked}
+      onclick={onconfirm}
+    >
       {confirmLabel}
     </button>
   </div>

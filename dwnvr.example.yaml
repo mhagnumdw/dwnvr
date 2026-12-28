@@ -3,8 +3,13 @@
 # This file is edited by hand and NEVER rewritten by the application, so your
 # comments are safe. The camera list lives in cameras.json, next to this file,
 # because it is what the camera form needs to write.
+#
+# Some options here can also be changed on the "Configuração" (Settings) screen,
+# without restarting: they are marked with [screen]. What is changed there goes
+# to settings.json, next to this file, and wins over what is written here. See
+# docs/configuration.md, "The Settings screen".
 
-# The language of the e-mails dwnvr sends: the detection alert, the test and
+# [screen] The language of the e-mails dwnvr sends: the detection alert, the test and
 # the set-password link of whoever hasn't chosen a language in "Minha conta".
 # pt-BR (the default) or en-US. The screen doesn't follow it: each person sees
 # it in their own. See docs/configuration.md, "The language of the e-mails".
@@ -34,7 +39,7 @@ server:
   # [] trusts nobody.
   # trustedProxies: [127.0.0.0/8, "::1/128", 172.16.0.0/12]
 
-  # Optional. The address you open dwnvr at, as in the browser bar. With it,
+  # [screen] Optional. The address you open dwnvr at, as in the browser bar. With it,
   # the alert e-mail carries the button that opens the recording at the right
   # moment. Without it, nothing stops working: the e-mail goes out without the
   # button and asks the administrator to set it. See docs/configuration.md,
@@ -84,7 +89,7 @@ go2rtc:
 #   # The sender. Empty uses the username.
 #   # from: "dwnvr <dwnvr.exemplo@gmail.com>"
 
-# Who receives by e-mail the detection alert of every camera with alerts on
+# [screen] Who receives by e-mail the detection alert of every camera with alerts on
 # ("Alerta" tab of the camera form), in a single message for everyone.
 # Optional, and only useful with the smtp section above. Address only, no name
 # in front: anything that is not an address is left out of the list and becomes
@@ -105,7 +110,7 @@ storage:
   # accepted.
   root: /storage
 
-  # Global safety net. When free disk drops below this, dwnvr evicts the
+  # [screen] Global safety net. When free disk drops below this, dwnvr evicts the
   # oldest recordings of ALL cameras, ignoring the individual quotas. It
   # exists because the sum of the quotas is easy to get wrong - each camera has
   # a different bitrate - and filling the disk is worse than losing old
@@ -128,7 +133,7 @@ defaults:
   # "≈ N dias" using each camera's measured bitrate. Minimum: 100.
   quotaMB: 10240
 
-  # Maximum age in days, optional. 0 = no limit, the quota rules.
+  # [screen] Maximum age in days, optional. 0 = no limit, the quota rules.
   maxDays: 0
 
   # none  drops the audio at the source, zero cost
@@ -152,7 +157,7 @@ defaults:
 
   # --- motion marking on the timeline ---
   #
-  # Turns on the trigger that finds the moments when the image changed enough
+  # [screen] Turns on the trigger that finds the moments when the image changed enough
   # to be worth a look. It is CHEAP: the signal is the size of each frame,
   # which the recorder already has at hand, and no pixel is decoded.
   #
@@ -170,7 +175,7 @@ defaults:
   #              perfectly predictable; catches far less.
   detectMethod: kleinberg-p
 
-  # From 1 to 5, and what it controls is the COST - how many times per hour,
+  # [screen] From 1 to 5, and what it controls is the COST - how many times per hour,
   # PER CAMERA, dwnvr stops to look. Multiply by the number of cameras.
   #
   #   1 very low     6 marks/hour   catches  2.8% of what passes

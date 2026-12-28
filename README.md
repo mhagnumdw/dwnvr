@@ -601,18 +601,22 @@ it costs, in [`docs/detection.md`](docs/detection.md).
 
 ## Configuration
 
-Two files, on purpose:
+Three files, on purpose:
 
 - **`dwnvr.yaml`** - infrastructure, edited by hand, **never rewritten** by
   the application. See [`dwnvr.example.yaml`](dwnvr.example.yaml).
 - **`cameras.json`** - the camera list, written by the setup screen.
+- **`settings.json`** - what the administrator changed on the Settings screen
+  (how long to keep recordings, detection, alert e-mails), which applies over
+  `dwnvr.yaml` without restarting. See
+  [`docs/configuration.md`](docs/configuration.md#the-settings-screen).
 
 They're separate because they have different life cycles: the infrastructure
-is edited by hand and hardly ever changes; the camera list is written by the
+is edited by hand and hardly ever changes; the other two are written by the
 application on every click. In a single file, dwnvr would have to rewrite,
 several times a day, a file someone might have open in an editor at that very
 moment - wiping out along the way the comments that person wrote. The way it
-is, a bug in the setup screen or a power cut in the middle of it can't reach
+is, a bug in a screen or a power cut in the middle of it can't reach
 the service's configuration.
 
 Everything that is recording policy is **per camera**: which go2rtc stream to
@@ -645,7 +649,7 @@ they chose one (see
 | Document | What for |
 | --- | --- |
 | [`docs/operations.md`](docs/operations.md) | the day to day: files, copying a stretch of a recording, logs, a container without a shell |
-| [`docs/configuration.md`](docs/configuration.md) | the two files, per-camera policy, retention, audio |
+| [`docs/configuration.md`](docs/configuration.md) | the files, the Settings screen, per-camera policy, retention, audio |
 | [`docs/remote-access.md`](docs/remote-access.md) | `https://` from anywhere, the installable app and family access, without exposing the server |
 | [`docs/https-local-network.md`](docs/https-local-network.md) | `https://` on the home network only, without Tailscale: Caddy and the CA on each device |
 | [`docs/architecture.md`](docs/architecture.md) | the on-disk format and why it's that way |
@@ -708,6 +712,7 @@ model, lives outside the binary, in the optional `dwnvr-detect` container.
 │   │   ├── account.go      My account: one's own password, name and photo, and serving the photos
 │   │   ├── drop.go         closes the live view and the session notice of someone removed or given a new link
 │   │   ├── cameras.go      camera setup, matched against the go2rtc streams
+│   │   ├── settings.go     the Settings screen, and the confirmation of what it would delete
 │   │   ├── probe.go        finds out whether an idle stream carries audio, with a cache
 │   │   ├── recordings.go   days, timeline, init, segments, thumbnail, HLS, export
 │   │   ├── detections.go   the detections of every camera, paginated, and the frame of each one
@@ -721,7 +726,7 @@ model, lives outside the binary, in the optional `dwnvr-detect` container.
 │   ├── alert/              when detection becomes an alert, the record and the contract of the delivery channels
 │   ├── area/               the polygon over the image and the rules for "is the object inside?"
 │   ├── buildinfo/          version, commit and date injected at build time
-│   ├── config/             reading dwnvr.yaml (infra) and cameras.json (cameras)
+│   ├── config/             reading dwnvr.yaml (infra), cameras.json (cameras) and settings.json (what the Settings screen changed), and the configuration in effect
 │   ├── detect/             detection: from the size of the frames to the object mark
 │   ├── email/              sends e-mail through the SMTP server of the smtp section, standard library only
 │   ├── fmp4/               MP4 box reader - the heart of "no decoding"
@@ -738,7 +743,7 @@ model, lives outside the binary, in the optional `dwnvr-detect` container.
 │   ├── message/            what the server says to the screen: a code, its parameters and the text in English
 │   ├── ratelimit/          the per-client request limit (GCRA) the login uses
 │   ├── recorder/           one recorder per camera: cuts at keyframes and writes
-│   ├── retention/          deletes the oldest when quota, age or disk run out
+│   ├── retention/          deletes the oldest when quota, age or disk run out, and says beforehand what a new limit would delete
 │   ├── store/              on-disk layout and NDJSON index
 │   └── users/              users.json, each one's role, e-mail and language, the invite link, the password hash (PBKDF2, one account at a time), the photo and the last access
 ├── dwnvr-detect/           the object detector, optional, in a separate container (see dwnvr-detect/README.md)

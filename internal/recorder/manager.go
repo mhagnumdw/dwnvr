@@ -37,7 +37,7 @@ type running struct {
 // goroutines queues them outside - the API does that with
 // Server.registry.
 type Manager struct {
-	cfg    *config.Config
+	live   *config.Live
 	client *go2rtc.Client
 	store  *store.Store
 	log    *slog.Logger
@@ -64,14 +64,14 @@ type Manager struct {
 	wg     sync.WaitGroup
 }
 
-func NewManager(cfg *config.Config, client *go2rtc.Client, st *store.Store, log *slog.Logger) *Manager {
+func NewManager(live *config.Live, client *go2rtc.Client, st *store.Store, log *slog.Logger) *Manager {
 	m := &Manager{
-		cfg: cfg, client: client, store: st, log: log,
+		live: live, client: client, store: st, log: log,
 		recs: map[string]*running{}, cams: map[string]config.Camera{},
 		rules: map[string]*alert.Rule{},
 	}
-	if cfg.Detector.URL != "" {
-		m.queue = detect.NewQueue(detect.Detectors["sidecar"](cfg.Detector.URL), m.onInference, log)
+	if url := live.Get().Detector.URL; url != "" {
+		m.queue = detect.NewQueue(detect.Detectors["sidecar"](url), m.onInference, log)
 	}
 	return m
 }
@@ -105,7 +105,7 @@ func (m *Manager) Start(ctx context.Context, cams []config.Camera) {
 	})
 
 	if m.queue != nil {
-		m.log.Info("object detector configured", "url", m.cfg.Detector.URL)
+		m.log.Info("object detector configured", "url", m.live.Get().Detector.URL)
 		m.wg.Go(func() {
 			m.queue.Run(m.ctx)
 		})
@@ -115,7 +115,7 @@ func (m *Manager) Start(ctx context.Context, cams []config.Camera) {
 // Set adds or updates a camera, starting, stopping or restarting the
 // recorder as the configuration asks.
 func (m *Manager) Set(raw config.Camera) {
-	cam := m.cfg.Resolve(raw)
+	cam := m.live.Get().Resolve(raw)
 	// Without an object detector there's no inference, and the alert would have
 	// nothing to tell: the rule isn't even built.
 	var rule *alert.Rule
@@ -162,19 +162,56 @@ func (m *Manager) Set(raw config.Camera) {
 }
 
 // enableAlertsLocked creates the Dispatcher on the first camera that turns
-// the alert on, with the notifiers from dwnvr.yaml, and starts the send
+// the alert on, with the notifiers of the configuration in effect, and starts the send
 // goroutine. Before Start there's no ctx for it; Start calls Set for each
 // camera after creating it. With m.mu held.
 func (m *Manager) enableAlertsLocked() {
 	if m.dispatcher != nil {
 		return
 	}
-	m.dispatcher = alert.NewDispatcher(alert.BuildNotifiers(m.cfg, m.log), m.log)
-	if m.ctx != nil {
-		c := m.dispatcher
-		m.wg.Go(func() {
-			c.Run(m.ctx)
-		})
+	m.dispatcher = alert.NewDispatcher(alert.BuildNotifiers(m.live.Get(), m.log), m.log)
+	m.runDispatcherLocked()
+}
+
+// runDispatcherLocked starts the send goroutine. Without a notifier Run returns
+// right away. With m.mu held.
+func (m *Manager) runDispatcherLocked() {
+	if m.ctx == nil {
+		return
+	}
+	c := m.dispatcher
+	m.wg.Go(func() {
+		c.Run(m.ctx)
+	})
+}
+
+// ReapplyDetection makes the running cameras follow the detection defaults in
+// effect, after the Settings screen changed them. before is the configuration
+// until then: a camera whose detection stays the same isn't touched, because
+// touching it would make its motion trigger learn the scene again. No camera
+// reconnects. Queued with Set, like it (see Manager).
+func (m *Manager) ReapplyDetection(before *config.Config) {
+	now := m.live.Get()
+	for _, raw := range m.Cameras() {
+		a, b := before.Resolve(raw), now.Resolve(raw)
+		if *a.Detect != *b.Detect || a.DetectSensitivity != b.DetectSensitivity {
+			m.Set(raw)
+		}
+	}
+}
+
+// ReloadNotifiers rebuilds the alert notifiers from the configuration in
+// effect, after the Settings screen changed what they use. With no camera
+// alerting there's none to rebuild: they are built with the first one that
+// does. newRecipients is the one of Dispatcher.SetNotifiers.
+func (m *Manager) ReloadNotifiers(newRecipients bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.dispatcher == nil {
+		return
+	}
+	if m.dispatcher.SetNotifiers(alert.BuildNotifiers(m.live.Get(), m.log), newRecipients) {
+		m.runDispatcherLocked()
 	}
 }
 
@@ -256,7 +293,7 @@ func (m *Manager) Pause(id string, fn func() error) error {
 	// The recorder comes back even if fn fails: leaving the camera stopped
 	// because of an error in something else would turn a failed operation into
 	// lost recordings until someone noticed.
-	cam := m.cfg.Resolve(raw)
+	cam := m.live.Get().Resolve(raw)
 	if cam.Enabled {
 		defer m.start(cam)
 	}
@@ -334,7 +371,7 @@ func (m *Manager) Status() []Status {
 	m.mu.RLock()
 	cams := make([]config.Camera, 0, len(m.cams))
 	for _, c := range m.cams {
-		cams = append(cams, m.cfg.Resolve(c))
+		cams = append(cams, m.live.Get().Resolve(c))
 	}
 	recs := make(map[string]*Recorder, len(m.recs))
 	for id, r := range m.recs {

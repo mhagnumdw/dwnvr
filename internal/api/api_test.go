@@ -41,7 +41,8 @@ func testServer(t *testing.T) (*Server, *store.Camera) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Manager without Start: it registers the camera without starting a real
 	// recording, which is what these tests need.
-	mgr := recorder.NewManager(cfg, nil, st, log)
+	live := config.NewLive(cfg)
+	mgr := recorder.NewManager(live, nil, st, log)
 	mgr.Set(config.Camera{ID: "cam_test", Name: "Teste", Enabled: true})
 
 	cad, _, err := users.Open(cfg.UsersPath(), cfg.Server.Username)
@@ -54,7 +55,7 @@ func testServer(t *testing.T) (*Server, *store.Camera) {
 	}
 
 	s := &Server{
-		cfg:           cfg,
+		live:          live,
 		store:         st,
 		mgr:           mgr,
 		users:         cad,
@@ -587,7 +588,7 @@ func TestValidateCameraDetect(t *testing.T) {
 // "ranges" do the same for the min/max of the inputs.
 func TestCamerasBringsTheDefault(t *testing.T) {
 	s, _ := testServer(t)
-	s.cfg.Defaults.DetectMethod, s.cfg.Defaults.DetectSensitivity = "periodic", 2
+	s.cfg().Defaults.DetectMethod, s.cfg().Defaults.DetectSensitivity = "periodic", 2
 	s.client = go2rtc.New(config.Go2RTC{URL: "http://127.0.0.1:1"}) // down
 
 	rec := httptest.NewRecorder()
@@ -634,8 +635,8 @@ func TestHealthShowsTheDetectorOnlyWhenConfigured(t *testing.T) {
 	if hasDetector(s) {
 		t.Error("detector in /api/health without detector.url")
 	}
-	s.cfg.Detector.URL = "http://127.0.0.1:1"
-	s.mgr = recorder.NewManager(s.cfg, nil, s.store, s.log)
+	s.cfg().Detector.URL = "http://127.0.0.1:1"
+	s.mgr = recorder.NewManager(s.live, nil, s.store, s.log)
 	if !hasDetector(s) {
 		t.Error("detector.url configured and /api/health does not show the queue")
 	}
@@ -739,8 +740,8 @@ func TestCamerasTellsWhetherThereIsADetector(t *testing.T) {
 	if hasDetector(s) {
 		t.Error("detector: true without detector.url")
 	}
-	s.cfg.Detector.URL = "http://127.0.0.1:1"
-	s.mgr = recorder.NewManager(s.cfg, nil, s.store, s.log)
+	s.cfg().Detector.URL = "http://127.0.0.1:1"
+	s.mgr = recorder.NewManager(s.live, nil, s.store, s.log)
 	if !hasDetector(s) {
 		t.Error("detector.url configured and /api/cameras says detector: false")
 	}

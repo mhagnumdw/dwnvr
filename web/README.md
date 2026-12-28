@@ -71,11 +71,12 @@ src/lib/         the api and the types of its JSON, state (runes), route and
                  area for the zoom), and the server's check of the fields
                  of a person form, when leaving them
 src/routes/      the screens, the login and the one for setting the password
-                 from the invitation link; Detecções, Usuários, Minha conta
-                 and the invitation one are a separate chunk. Detecções only
-                 shows up with the object detector configured, Câmeras and
-                 Usuários only for the admin, and Minha conta has no tab: it
-                 opens from the header avatar
+                 from the invitation link; Detecções, Usuários, Minha conta,
+                 Configuração and the invitation one are a separate chunk. Detecções only
+                 shows up with the object detector configured, Câmeras,
+                 Usuários and Configuração only for the admin. Minha conta
+                 and Configuração have no tab: they open from the header,
+                 one from the avatar and the other from its own icon
 src/components/  canvas timeline, thumbnail strip, clock that accepts a typed
                  time, the time field and the Detecções time range (the
                  button, the chip and the De and Até fields), modal and
